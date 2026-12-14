@@ -1,0 +1,37 @@
+# Spraggins Auto Repair — Tekmetric scripts
+
+Tampermonkey add-ons for Tekmetric at SAR1 (Longview) and SAR2 (Tyler).
+Once a script is installed from a link below, it **updates itself** from here (Tampermonkey checks about once a day).
+
+## First time on a computer
+
+1. Install the **Tampermonkey** extension (Chrome Web Store or Edge Add-ons).
+2. Turn on extension access for it:
+   - Chrome: go to `chrome://extensions`, turn on **Developer mode** (top right). If Tampermonkey's **Details** page has an **Allow User Scripts** switch, turn that on too.
+   - Edge: go to `edge://extensions` and turn on **Developer mode**.
+3. Click the **Install** link for each script that computer needs (below). Tampermonkey opens a tab — click **Install**.
+4. Refresh Tekmetric.
+
+> Already have an older copy from the flash drive? Installing from these links replaces it, and from then on it updates by itself.
+
+## Scripts
+
+| Script | Which computer | Install |
+|---|---|---|
+| **Inspection Helper** — History Checkover (Carfax + Job History + maintenance schedule, BG plan check, recalls) and Quick Measurements (tires, pads, plugs) | Any computer used to write up inspections | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-inspection-helper.user.js) |
+| **Advisor Nudges** — flashes estimates sent/viewed with no answer and "Waiting on Customer" ROs | Every advisor computer | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-advisor-nudges.user.js) |
+| **Tech Board Hours** — billed / total hours beside each tech's name and the shop total on the regular Tech Board | Any computer that uses the Tech Board | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-tech-board-hours.user.js) |
+| **TV Mode** — shop TV: Tech Board, weekly hours, bonus bars, lunch goal, Shop Board notes, new-vehicle announcements | The shop TV computer only | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-tv-mode.user.js) |
+| **New Vehicle Announcer** — chime + "Josh. New vehicle. Client waiting. …" | An announcement PC with speakers (NOT the TV computer) | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-new-vehicle-announcer.user.js) |
+| **Sheet Announcer** — reads out new rows typed in the "Announce" tab of the Shop TV Board sheet | The announcement PC (NOT the TV computer) | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-sheet-announcer.user.js) |
+| **Payroll Tally** — billed vs total hours per tech for payroll, with Print / Excel / CSV | The computer that does payroll | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-payroll-tally.user.js) |
+
+Notes
+- The announcers need one click on the Tekmetric page after it opens (Chrome blocks sound until then), unless Chrome is started with `--autoplay-policy=no-user-gesture-required`.
+- Don't put the New Vehicle Announcer on the TV computer — TV Mode already announces.
+
+## Updating a script (admin)
+
+1. Make the change and **raise the `@version` number** at the top of the script (e.g. 2.6 → 2.7). Keep the `@updateURL` / `@downloadURL` lines.
+2. In this repository click **Add file → Upload files**, drop the file in (same file name), and click **Commit changes**.
+3. Every computer picks it up within about a day. To get it right away on one computer: Tampermonkey icon → **Dashboard** → **Installed Userscripts** → **Check for userscript updates**.
