@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Tire Lookup (U.S. AutoForce + NTW)
 // @namespace    spraggins-auto-repair
-// @version      1.0
+// @version      1.1
 // @description  Adds a "🛞 Tires" button to every RO. Type (or confirm) the tire size once, then one click copies it and opens U.S. AutoForce and/or NTW. The size is remembered for that vehicle, and it fills the size box on the tire site when it can.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @match        https://shop.usautoforce.com/*
@@ -92,7 +92,7 @@
 
   const css = document.createElement('style');
   css.textContent = `
-    #jtl-btn { position: fixed; left: 290px; bottom: 18px; z-index: 1200; display: flex; align-items: center; gap: 4px; }
+    #jtl-btn { position: fixed; left: 18px; bottom: 114px; z-index: 1200; display: flex; align-items: center; gap: 4px; }
     #jtl-btn .go { border: 0; border-radius: 10px; padding: 10px 14px; font: 700 14px Inter, Roboto, sans-serif; color: #fff; background: #455a64; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
     #jtl-btn .grip { cursor: grab; padding: 8px 4px; color: #455a64; font: 700 14px sans-serif; user-select: none; touch-action: none; }
     #jtl-pop { position: fixed; z-index: 1300; width: 300px; background: #fff; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.35); font: 14px Inter, Roboto, sans-serif; color: #1e2a30; padding: 14px 16px; }

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Ask for a Review
 // @namespace    spraggins-auto-repair
-// @version      1.0
+// @version      1.1
 // @description  Adds a "⭐ Review" button to every RO. It opens the RO's Chat and types a friendly thank-you text with the client's first name and our Google review link. Nothing is sent until the advisor reads it and presses Send.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -82,7 +82,7 @@
   // ---------- button ----------
   const css = document.createElement('style');
   css.textContent = `
-    #jrr-btn { position: fixed; left: 170px; bottom: 18px; z-index: 1200; display: flex; align-items: center; gap: 4px; }
+    #jrr-btn { position: fixed; left: 18px; bottom: 66px; z-index: 1200; display: flex; align-items: center; gap: 4px; }
     #jrr-btn .go { border: 0; border-radius: 10px; padding: 10px 14px; font: 700 14px Inter, Roboto, sans-serif; color: #fff; background: #f9a825; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
     #jrr-btn .go.done { background: #9e9e9e; }
     #jrr-btn .grip { cursor: grab; padding: 8px 4px; color: #f9a825; font: 700 14px sans-serif; user-select: none; touch-action: none; }`;

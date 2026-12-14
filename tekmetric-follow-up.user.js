@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Follow Up (declined work call list)
 // @namespace    spraggins-auto-repair
-// @version      1.0
+// @version      1.1
 // @description  Adds a "📞 Follow Up" button (off the RO screens). It reads Tekmetric's Declined Jobs report for a date range and turns it into a call list: one card per client/RO, biggest dollars first, with the phone number, the declined jobs, and a "Called" checkbox + note that every shop computer sees.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        GM_xmlhttpRequest

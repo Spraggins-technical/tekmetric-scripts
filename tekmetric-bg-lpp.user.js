@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - BG LPP Delivery Sheet
 // @namespace    spraggins-auto-repair
-// @version      1.0
+// @version      1.1
 // @description  Adds a "🛡 BG LPP" button to every RO. It finds today's BG services on the RO, works out Plan 1 / Plan 2 from the first BG service in our Job History, fills in the BG "LPP Active Delivery Sheet" (gas or diesel) ready to print, and remembers the next-due mileage so a "BG LPP due" note shows the next time the vehicle is in.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @require      https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js
@@ -51,7 +51,7 @@
   // match = how our job titles read. Checked top to bottom, so the specific ones come first.
   const SVCS = [
     { k: 'der',     label: 'Dynamic Engine Restoration', grp: 'engine', every: 'engine', gasOnly: true, match: /dynamic engine restoration|engine restoration|\bDER\b/i },
-    { k: 'eps',     label: 'Engine Performance Service', grp: 'engine', every: 'engine', match: /engine performance|\bEPS\b/i },
+    { k: 'eps',     label: 'Engine Performance Service', grp: 'engine', every: 'engine', match: /engine performance(?! restoration)|\bEPS\b/i },
     { k: 'engplus', label: 'Engine Plus Service',        grp: 'engine', every: 'engine', match: /engine plus/i },
     { k: 'plat',    label: 'BG Platinum Fuel System',    grp: 'fuel',   every: 'fuel', gasOnly: true, match: /platinum/i },
     { k: 'engfuel', label: 'Engine & Fuel Service',      grp: 'engine', every: 'engine', match: /engine\s*(&|and|\+)\s*fuel/i },
@@ -279,7 +279,7 @@
   // ================= UI =================
   const css = document.createElement('style');
   css.textContent = `
-    #jlpp-btn { position: fixed; left: 390px; bottom: 18px; z-index: 1200; display: flex; align-items: center; gap: 4px; }
+    #jlpp-btn { position: fixed; left: 18px; bottom: 162px; z-index: 1200; display: flex; align-items: center; gap: 4px; }
     #jlpp-btn .go { border: 0; border-radius: 10px; padding: 10px 14px; font: 700 14px Inter, Roboto, sans-serif; color: #fff; background: #c62828; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
     #jlpp-btn .grip { cursor: grab; padding: 8px 4px; color: #c62828; font: 700 14px sans-serif; user-select: none; touch-action: none; }
     #jlpp-pan { position: fixed; z-index: 1300; left: 50%; top: 60px; transform: translateX(-50%); width: 640px; max-height: calc(100vh - 90px); overflow: auto; background: #fff; border-radius: 12px;
@@ -298,7 +298,7 @@
     #jlpp-pan .warn { font-size: 12px; color: #c62828; margin: 6px 0; }
     #jlpp-pan .make { width: 100%; border: 0; border-radius: 8px; padding: 11px; font-weight: 700; font-size: 15px; color: #fff; background: #1565c0; cursor: pointer; margin-top: 10px; }
     #jlpp-pan .make:disabled { background: #90a4ae; } #jlpp-pan .msg { margin-top: 8px; font-size: 13px; min-height: 18px; }
-    #jlpp-due { position: fixed; z-index: 1190; right: 16px; bottom: 18px; max-width: 360px; background: #fff; border-left: 6px solid #43a047; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.25);
+    #jlpp-due { position: fixed; z-index: 1190; right: 16px; bottom: 76px; max-width: 360px; background: #fff; border-left: 6px solid #43a047; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.25);
       font: 13px Inter, Roboto, sans-serif; color: #1e2a30; padding: 10px 30px 10px 12px; }
     #jlpp-due.soon { border-left-color: #fb8c00; } #jlpp-due.over { border-left-color: #e53935; }
     #jlpp-due b { display: block; margin-bottom: 4px; } #jlpp-due .x { position: absolute; right: 6px; top: 4px; border: 0; background: none; font-size: 16px; cursor: pointer; }
@@ -358,7 +358,7 @@
     const v = vehicleInfo();
     let today = [], history = [], recs = [];
     try {
-      today = (await readTodayJobs()).filter((j) => j.approved && /\bBG\b/i.test(j.text)).map((j) => ({ ...j, k: classify(j.title) || classify(j.text), date: new Date(), miles: v.odo }));
+      today = (await readTodayJobs()).filter((j) => j.approved && /\bBG\b/i.test(j.text)).map((j) => { let k = classify(j.title) || classify(j.text); if (v.diesel && svc(k) && svc(k).gasOnly) k = k === 'der' ? 'engine' : 'engfuel'; return { ...j, k, date: new Date(), miles: v.odo }; });
       [history, recs] = await Promise.all([readJobHistory(), loadRecords()]);
     } catch (e) { bd.innerHTML = `<div class="warn">⚠ Couldn't read the RO: ${esc(e.message)}</div>`; return; }
     const saved = dueByGroup(recs, v.vin);
@@ -390,10 +390,10 @@
         ${list.map((k) => {
           const s = svc(k), on = picked.has(k);
           const f = firsts[s.grp] || (firsts[s.grp] = firstInGroup(s.grp, history, today, saved, v) ||
-            { date: new Date(), miles: v.odo, ...planFor(v.odo, new Date(), v, (s.grp === 'engine' || s.grp === 'fuel') && today.some((j) => j.k === 'der')), why: '' });
+            { date: new Date(), miles: v.odo, ...planFor(v.odo, new Date(), v, (s.grp === 'engine' || s.grp === 'fuel') && today.some((j) => j.k === 'der')), today: true });
           let plan = f.plan;
           if (k === 'der') plan = f.plan === 'none' ? 'none' : '2';
-          const why = f.why || (v.odo ? `first BG service today at ${fmt(v.odo)} mi` : '');
+          const why = f.today && f.plan !== 'none' && v.odo ? `no earlier BG ${GRP_NAME[s.grp]} service — first one today at ${fmt(v.odo)} mi` : f.why;
           return `<tr data-k="${k}" class="${on ? 'on' : ''}"><td><input type="checkbox" class="c" ${on ? 'checked' : ''}></td><td>${esc(s.label)}</td>
             <td><select class="pl">${k === 'der' ? '' : `<option value="1" ${plan === '1' ? 'selected' : ''}>Plan 1</option>`}<option value="2" ${plan === '2' ? 'selected' : ''}>Plan 2</option><option value="none" ${plan === 'none' ? 'selected' : ''}>Not eligible</option><option value="" ${plan === '' ? 'selected' : ''}>—</option></select></td>
             <td><input type="text" class="nx" value="${v.odo ? fmt(nextDue(k, v.odo, { diesel: kd === 'diesel' })) : ''}"></td><td class="why">${esc(why)}</td></tr>`;
