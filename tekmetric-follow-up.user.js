@@ -118,7 +118,7 @@
     const ready = await waitFor(() => {
       const d = frame.contentDocument; if (!d || !d.querySelector('main')) return null;
       const m = T(d.querySelector('main'));
-      return (/No Declined Jobs/.test(m) || (/\d+\s*-\s*\d+ of \d+/.test(m) && d.querySelector('main table tbody tr td a'))) ? d : null;
+      return (/No Declined Jobs/.test(m) || (/\d+\s*-\s*\d+ of \d+/.test(m) && d.querySelector('main table tbody tr a[href*="repair-orders"]'))) ? d : null;
     }, 60000, 400);
     if (ready) await sleep(600);
     return ready;
@@ -146,7 +146,7 @@
     const nxt = bs[bs.length - 1];
     if (!nxt || nxt.disabled) return false;
     nxt.click();
-    return !!(await waitFor(() => pagText(d) && pagText(d) !== before && d.querySelector('main table tbody tr td a'), 60000, 300));
+    return !!(await waitFor(() => pagText(d) && pagText(d) !== before && d.querySelector('main table tbody tr a[href*="repair-orders"]'), 60000, 300));
   }
   async function loadReport(from, to, status) {
     const rows = [];
@@ -171,13 +171,20 @@
     return Object.values(by).sort((a, b) => b.total - a.total);
   }
   const phones = {};
-  async function lookupPhone(g, from, to) {
+  let lock = Promise.resolve();
+  function lookupPhone(g, from, to) {              // one at a time — they share the hidden frame
+    const run = lock.then(() => lookupPhoneNow(g, from, to));
+    lock = run.catch(() => {});
+    return run;
+  }
+  async function lookupPhoneNow(g, from, to) {
     if (phones[g.href]) return phones[g.href];
+    await sleep(300);
     const url = reportUrl(from, to, g.page);
     let d = frame && framePage === g.page && frameRange === url.replace(/&page=\d+/, '') ? frame.contentDocument : null;
-    if (!d || !d.querySelector('main table tbody tr td a')) d = await openFrame(url);
+    if (!d || !d.querySelector('main table tbody tr a[href*="repair-orders"]')) d = await openFrame(url);
     if (!d) return '';
-    const a = [...d.querySelectorAll('main table tbody tr td a')].find((x) => x.getAttribute('href') === g.href);
+    const a = [...d.querySelectorAll('main table tbody tr a[href*="repair-orders"]')].find((x) => x.getAttribute('href') === g.href);
     const tr = a && a.closest('tr');
     const head = [...d.querySelectorAll('main table thead th')].map((h) => T(h));
     const btn = tr && tr.children[head.findIndex((h) => /Contact/.test(h))] && tr.children[head.findIndex((h) => /Contact/.test(h))].querySelector('button');
@@ -188,7 +195,7 @@
     const txt = pop ? T(pop) : '';
     const bd = d.querySelector('.MuiPopover-root .MuiBackdrop-root'); if (bd) bd.click();
     d.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    const list = (txt.match(/\(\d{3}\) \d{3}-\d{4}[^\n]*/g) || []).map((s) => s.trim());
+    const list = [...new Set((txt.match(/\(\d{3}\) \d{3}-\d{4}[^\n]*/g) || []).map((s) => s.trim()))];
     phones[g.href] = list.join('\n') || '(no phone on file)';
     return phones[g.href];
   }
