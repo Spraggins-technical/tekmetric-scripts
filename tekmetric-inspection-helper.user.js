@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Inspection Helper (History Checkover + Quick Measurements)
 // @namespace    spraggins-auto-repair
-// @version      2.6
+// @version      2.7
 // @description  On an RO's Inspections tab: "History Checkover" reads Carfax, the shop's Job History and Tekmetric's maintenance schedule and drafts client-friendly findings; "Measurements" turns tire tread, brake pad and spark plug gap readings into a rating + finding.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -314,6 +314,23 @@
     return { last: all[0] || null, count: all.length, all };
   }
 
+  // ---- Odometer rollback / cluster swap ----
+  // Carfax mileage that goes backward means the old readings can't be compared with today's odometer.
+  // Returns the last drop of more than 1,000 miles (by date), or null.
+  function findRollback(rows) {
+    const list = rows.filter((r) => r.date && r.miles).sort((a, b) => a.date - b.date);
+    let top = null, rb = null;
+    for (const r of list) {
+      if (top && r.miles < top.miles - 1000) { rb = { date: r.date, toMi: r.miles, fromMi: top.miles, fromDate: top.date }; top = r; }
+      else if (!top || r.miles > top.miles) top = r;
+    }
+    return rb;
+  }
+  // Records from before a rollback (or above today's odometer) keep their date but lose their mileage, so they're judged by time.
+  function trustedRows(rows, odo, rb) {
+    return rows.map((r) => ((rb && r.date && r.date < rb.date) || (r.miles && odo && r.miles > odo + 1000)) ? { ...r, miles: null, oldMiles: r.miles } : r);
+  }
+
   // ================= WRITE-UPS =================
   // Phrasing follows Spraggins' rules:
   //  - "We noticed … Unless it has been serviced since then, we recommend …" (direct "we recommend")
@@ -477,18 +494,23 @@
       const since = last.miles && v.odo ? Math.max(0, v.odo - last.miles) : null;   // Carfax can show this visit a few miles higher
       const mo = monthsSince(last.date);
       const lastStr = last.miles ? `at ${fmt(last.miles)} miles${last.date ? ` (${fmtDate(last.date)})` : ''}` : `in ${fmtDate(last.date)}`;
+      // no usable mileage on the last record and no time interval: estimate by time at about 1,000 miles a month
+      const estMo = !last.miles && every && !ivMo ? Math.round(every / 1000) : null;
       const dueMi = every && since != null && since >= every - DUE_WINDOW_MI;
-      const dueMo = ivMo && mo != null && mo >= ivMo;
+      const dueMo = (ivMo && mo != null && mo >= ivMo) || (estMo && mo != null && mo >= estMo);
       if (dueMi || dueMo) {
-        const when = dueMi || !last.miles ? lastStr : `${lastStr}, about ${Math.round(mo / 12) >= 2 ? Math.round(mo / 12) + ' years' : Math.round(mo) + ' months'} ago`;
+        const ago = mo == null ? '' : `, about ${Math.round(mo / 12) >= 2 ? Math.round(mo / 12) + ' years' : Math.round(mo) + ' months'} ago`;
+        const when = dueMi ? lastStr : `${lastStr}${ago}`;
         return { status: 'due', count, all, text: `We noticed the ${name} ${was} last ${verb} ${dueMi ? lastStr : when}.${C} Unless it has been serviced since then, we recommend ${rec}${why}.` };
       }
       if (every && since != null) {
         const left = every - since;
-        return { status: 'ok', count, all, text: `The ${name} ${was} last ${verb} ${lastStr}.${C} It isn't due yet — the next one is due around ${fmt(last.miles + every)} miles (about ${fmt(left)} miles from now).` };
+        const byDate = ivMo && last.date ? new Date(last.date.getFullYear(), last.date.getMonth() + ivMo, 1) : null;
+        const orDate = byDate ? ` or by ${fmtDate(byDate)}, whichever comes first` : '';
+        return { status: 'ok', count, all, text: `The ${name} ${was} last ${verb} ${lastStr}.${C} It isn't due yet — the next one is due around ${fmt(last.miles + every)} miles (about ${fmt(left)} miles from now)${orDate}.` };
       }
-      if (ivMo && mo != null) {
-        return { status: 'ok', count, all, text: `The ${name} ${was} last ${verb} ${lastStr}.${C} It isn't due yet — the next one is due in about ${Math.max(1, Math.round(ivMo - mo))} months.` };
+      if ((ivMo || estMo) && mo != null) {
+        return { status: 'ok', count, all, text: `The ${name} ${was} last ${verb} ${lastStr}.${C} It isn't due yet — the next one is due in about ${Math.max(1, Math.round((ivMo || estMo) - mo))} months.` };
       }
       return { status: 'ok', count, all, text: `The ${name} ${was} last ${verb} ${lastStr}.${C}` };
     }
@@ -818,6 +840,7 @@
     #jih-panel .rc input.task { width: 100%; box-sizing: border-box; margin-top: 6px; font: 13px Inter, Roboto, sans-serif; border: 1px solid #cfd8dc; border-radius: 6px; padding: 6px; }
     #jih-panel .rc textarea { width: 100%; box-sizing: border-box; margin-top: 6px; font: 13px Inter, Roboto, sans-serif; border: 1px solid #cfd8dc; border-radius: 6px; padding: 6px; min-height: 54px; }
     #jih-panel h5 { margin: 12px 0 6px; font-size: 14px; }
+    #jih-panel .warn { background: #fff4e0; border: 1px solid #f0b400; border-radius: 6px; padding: 6px 8px; margin: 6px 0; font-size: 12px; }
     #jih-panel .odo { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
     #jih-panel .odo input { width: 120px; padding: 6px; border: 1px solid #cfd8dc; border-radius: 6px; font-weight: 700; }
   `;
@@ -908,12 +931,14 @@
   function drawDrafts(p, st) {
     const body = p.querySelector('.body'), foot = p.querySelector('.foot'), msg = p.querySelector('.msg');
     const v = { ...st.v, odo: st.odo };
+    if (st.rollback === undefined) st.rollback = findRollback(st.cf.rows);
+    const cfRows = trustedRows(st.cf.rows, st.odo, st.rollback);
     if (!st.lppSys) {           // tick the BG box only for systems whose first BG service made them eligible (Plan 1 or 2)
       st.lppFound = detectLpp(st.jobs);
-      st.lppSys = st.lppFound.filter((k) => (firstBg(k, st.jobs, st.cf.rows, v) || {}).plan !== 'none');
+      st.lppSys = st.lppFound.filter((k) => (firstBg(k, st.jobs, cfRows, v) || {}).plan !== 'none');
       st.lppOn = st.lppSys.length > 0;
     }
-    const drafts = buildDrafts(v, st.cf.rows, st.jobs, st.sched, st.lppOn ? st.lppSys : []);
+    const drafts = buildDrafts(v, cfRows, st.jobs, st.sched, st.lppOn ? st.lppSys : []);
     if (!st.recalls) st.recalls = parseRecalls(st.cf.all || st.cf.rows).map((rc) => ({ ...rc, onRO: recallOnRO(rc) }));
     const recallHtml = `<h5>🔔 Open recalls (from Carfax)</h5>` + (st.recalls.length ? st.recalls.map((rc, i) => {
       const dr = recallDraft(rc, v);
@@ -930,9 +955,10 @@
       <div class="src">${esc(v.year + ' ' + v.make + ' ' + v.model)} ${esc(v.engine || '')}${v.drivetrain ? ' · ' + esc(v.drivetrain) : ''}<br>
         Carfax: ${st.cf.ok ? st.cf.rows.length + ' records' : 'not available'} · Our Job History: ${st.jobs.length} jobs ·
         Maintenance schedule: ${schedCount ? schedCount + ' services' : 'not found — using standard intervals'}</div>
+      ${st.rollback ? `<div class="warn">⚠ <b>Mileage went backward on the Carfax</b> — ${fmt(st.rollback.fromMi)} mi (${fmtDate(st.rollback.fromDate)}) → ${fmt(st.rollback.toMi)} mi (${fmtDate(st.rollback.date)}). Possible odometer rollback or cluster replacement. Services before ${fmtDate(st.rollback.date)} are judged by date, not miles — double-check these notes.</div>` : ''}
       <div class="lpp"><label><input type="checkbox" class="lpp-on" ${st.lppOn ? 'checked' : ''}> <b>Client is on the Lifetime BG Protection Plan</b></label>
         ${st.lppOn ? `<div class="sys">${Object.entries(BG_LPP).map(([k, b]) => `<label><input type="checkbox" data-sys="${k}" ${st.lppSys.includes(k) ? 'checked' : ''}> ${b.label}${(() => {
-          const f = firstBg(k, st.jobs, st.cf.rows, v);
+          const f = firstBg(k, st.jobs, cfRows, v);
           return f ? ` <span class="found">first BG ${f.miles ? 'at ' + fmt(f.miles) + ' mi' : ''} ${fmtDate(f.date)} → ${esc(f.label)}</span>` : '';
         })()}</label>`).join('')}</div>
         ${(() => {
@@ -1109,5 +1135,5 @@
   }
 
   // exposed for testing in the console (read-only helpers)
-  window.__jih = { parseRecalls, recallDraft, isScriptText, vehicleInfo, readCarfax, readJobHistory, readSchedule, buildDrafts, judgeTires, judgePads, judgePlugs, intervalFromSchedule, findRow, driveType };
+  window.__jih = { parseRecalls, recallDraft, isScriptText, vehicleInfo, readCarfax, readJobHistory, readSchedule, buildDrafts, judgeTires, judgePads, judgePlugs, intervalFromSchedule, findRow, driveType, findRollback, trustedRows };
 })();
