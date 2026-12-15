@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Inspection Helper (History Checkover + Quick Measurements)
 // @namespace    spraggins-auto-repair
-// @version      2.10
+// @version      2.11
 // @description  On an RO's Inspections tab: "History Checkover" reads Carfax, the shop's Job History and Tekmetric's maintenance schedule and drafts client-friendly findings; "Measurements" turns tire tread, brake pad and spark plug gap readings into a rating + finding.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -904,6 +904,7 @@
     #jih-panel .rc input.task { width: 100%; box-sizing: border-box; margin-top: 6px; font: 13px Inter, Roboto, sans-serif; border: 1px solid #cfd8dc; border-radius: 6px; padding: 6px; }
     #jih-panel .rc textarea { width: 100%; box-sizing: border-box; margin-top: 6px; font: 13px Inter, Roboto, sans-serif; border: 1px solid #cfd8dc; border-radius: 6px; padding: 6px; min-height: 54px; }
     #jih-panel h5 { margin: 12px 0 6px; font-size: 14px; }
+    #jih-panel .rots { margin: 4px 0 8px; font-size: 12px; } #jih-panel .rots .rot { margin-right: 6px; white-space: nowrap; }
     #jih-panel .warn { background: #fff4e0; border: 1px solid #f0b400; border-radius: 6px; padding: 6px 8px; margin: 6px 0; font-size: 12px; }
     #jih-panel .odo { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
     #jih-panel .odo input { width: 120px; padding: 6px; border: 1px solid #cfd8dc; border-radius: 6px; font-weight: 700; }
@@ -1113,12 +1114,23 @@
     if (Math.max(...vals) - Math.min(...vals) >= 3 && !bad.length) text += ' The tread is wearing unevenly, so we recommend a tire rotation to help them wear evenly.';
     return { item: 'Tires', rating, text };
   }
-  function judgePads(axle, mm) {
-    if (mm === null || isNaN(mm)) return null;
-    const min = mm, shown = `${mm} mm`;
+  // rotor: '' | 'resurface' | 'replace' — the tech's call from the Quick Measurements checkboxes
+  function judgePads(axle, mm, rotor) {
+    const hasMm = !(mm === null || mm === undefined || isNaN(mm));
+    if (!hasMm && !rotor) return null;
     const item = axle === 'front' ? 'Front Brakes' : 'Rear Brakes';
-    if (min <= PAD_RED_MM) return { item, rating: 'rqr-attn', text: `The ${axle} brake pads measure ${shown}. They are nearly worn through and can start grinding metal-on-metal at any time, which damages the rotors and reduces stopping power. We recommend replacing the ${axle} brake pads right away.` };
-    if (min <= PAD_YELLOW_MM) return { item, rating: 'may-rqr-attn', text: `The ${axle} brake pads measure ${shown}. Pads this thin have very little life left, and waiting too long can damage the rotors. We recommend replacing the ${axle} brake pads.` };
+    const rotWords = rotor === 'replace' ? 'replacing' : 'resurfacing';
+    const why = (also) => rotor === 'replace'
+      ? `The ${axle} rotors ${also ? 'also ' : ''}need to be replaced, so the brakes have a smooth, flat surface for quiet, even stopping.`
+      : `The ${axle} rotors should ${also ? 'also ' : ''}be resurfaced, so the brakes have a smooth, flat surface for quiet, even stopping.`;
+    const rotWhy = why(true);
+    if (!hasMm) return { item, rating: 'may-rqr-attn', text: `${why(false)} We recommend ${rotWords} the ${axle} rotors.` };
+    const shown = `${mm} mm`;
+    const padsAnd = rotor === 'replace' ? `the ${axle} brake pads and rotors` : rotor ? `the ${axle} brake pads and resurfacing the ${axle} rotors` : `the ${axle} brake pads`;
+    const extra = rotor ? ' ' + rotWhy : '';
+    if (mm <= PAD_RED_MM) return { item, rating: 'rqr-attn', text: `The ${axle} brake pads measure ${shown}. They are nearly worn through and can start grinding metal-on-metal at any time, which damages the rotors and reduces stopping power.${extra} We recommend replacing ${padsAnd} right away.` };
+    if (mm <= PAD_YELLOW_MM) return { item, rating: 'may-rqr-attn', text: `The ${axle} brake pads measure ${shown}. Pads this thin have very little life left, and waiting too long can damage the rotors.${extra} We recommend replacing ${padsAnd}.` };
+    if (rotor) return { item, rating: 'may-rqr-attn', text: `The ${axle} brake pads measure ${shown} and have good life left. ${rotWhy} We recommend ${rotWords} the ${axle} rotors.` };
     return { item, rating: 'good', text: `The ${axle} brake pads measure ${shown} and are in good shape.` };
   }
   function judgePlugs(gap, spec) {
@@ -1136,6 +1148,7 @@
     const body = p.querySelector('.body'), foot = p.querySelector('.foot');
     const saved = (() => { try { return JSON.parse(sessionStorage.getItem('jih-m-' + location.pathname) || '{}'); } catch { return {}; } })();
     const inp = (id, ph) => `<input id="${id}" inputmode="decimal" placeholder="${ph || ''}" value="${saved[id] ?? ''}">`;
+    const cb = (id, label) => `<label class="rot"><input type="checkbox" id="${id}" ${saved[id] === true ? 'checked' : ''}> ${label}</label>`;
     body.innerHTML = `
       <h4>Tire tread (32nds)</h4>
       <div class="grid"><span></span><span class="h">LF</span><span class="h">RF</span><span class="h">LR</span><span class="h">RR</span>
@@ -1143,6 +1156,9 @@
       <h4>Brake pads (mm)</h4>
       <div class="grid"><span></span><span class="h">Front</span><span class="h">Rear</span><span></span><span></span>
         <span>Pads</span>${inp('pF')}${inp('pR')}<span></span><span></span></div>
+      <div class="rots"><b>Rotors:</b>
+        Front ${cb('rFs', 'resurface')} ${cb('rFr', 'replace')} &nbsp;·&nbsp;
+        Rear ${cb('rRs', 'resurface')} ${cb('rRr', 'replace')}</div>
       <h4>Spark plugs (inches)</h4>
       <div class="grid"><span></span><span class="h">Measured</span><span class="h">Spec</span><span></span><span></span>
         <span>Gap</span>${inp('gM', '.044')}${inp('gS', '.044')}<span></span><span></span></div>
@@ -1153,12 +1169,13 @@
     const val = (id) => { const t = body.querySelector('#' + id).value.trim(); return t === '' ? null : parseFloat(t.replace(/^\./, '0.')); };
     let results = [];
     const preview = () => {
-      const data = {}; body.querySelectorAll('input').forEach((i) => { data[i.id] = i.value; });
+      const data = {}; body.querySelectorAll('input[id]').forEach((i) => { data[i.id] = i.type === 'checkbox' ? i.checked : i.value; });
+      const rot = (axle) => body.querySelector(`#r${axle}r`).checked ? 'replace' : body.querySelector(`#r${axle}s`).checked ? 'resurface' : '';
       try { sessionStorage.setItem('jih-m-' + location.pathname, JSON.stringify(data)); } catch {}
       results = [
         judgeTires({ LF: val('tLF'), RF: val('tRF'), LR: val('tLR'), RR: val('tRR') }),
-        judgePads('front', val('pF')),
-        judgePads('rear', val('pR')),
+        judgePads('front', val('pF'), rot('F')),
+        judgePads('rear', val('pR'), rot('R')),
         judgePlugs(val('gM'), val('gS')),
       ].filter(Boolean);
       body.querySelector('#jih-prev').innerHTML = results.map((r, i) => {
@@ -1169,6 +1186,13 @@
       }).join('');
     };
     body.querySelectorAll('.grid input').forEach((i) => { i.oninput = preview; });
+    // resurface / replace are either-or for each axle
+    body.querySelectorAll('.rots input').forEach((i) => {
+      i.onchange = () => {
+        if (i.checked) { const other = body.querySelector('#' + i.id.slice(0, 2) + (i.id.endsWith('s') ? 'r' : 's')); if (other) other.checked = false; }
+        preview();
+      };
+    });
     preview();
     foot.innerHTML = '<span class="msg">Ratings are set from the measurements.</span><button class="go">Add to inspection</button>';
     foot.querySelector('.go').onclick = async () => {
