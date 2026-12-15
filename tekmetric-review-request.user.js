@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Ask for a Review
 // @namespace    spraggins-auto-repair
-// @version      1.3
+// @version      1.4
 // @description  Adds a "⭐ Review" button to every RO. It opens the RO's Chat and types a friendly thank-you text with the client's first name and our Google review link. Nothing is sent until the advisor reads it and presses Send.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -31,7 +31,7 @@
     '12649': 'https://g.page/r/CToGf0mceUNvEAE/review',   // SAR2 — Tyler
   };
   const SHOPS = Object.keys(REVIEW_LINKS);
-  const MESSAGE = 'Hi {first}, thanks for choosing Spraggins Auto Repair! We\'d love a quick Google review: {link}';
+  const MESSAGE = 'Thanks for choosing Spraggins Auto Repair, {first}! Questions or concerns? Just reply here, we\'re happy to help. We\'d also be grateful for a Google review: {link}';
   // ======================================
 
   const T = (e) => (e ? (e.innerText || e.textContent || '') : '').replace(/[ \t]+/g, ' ').trim();
