@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Inspection Helper (History Checkover + Quick Measurements)
 // @namespace    spraggins-auto-repair
-// @version      2.14
+// @version      2.15
 // @description  On an RO's Inspections tab: "History Checkover" reads Carfax, the shop's Job History and Tekmetric's maintenance schedule and drafts client-friendly findings; "Measurements" turns tire tread, brake pad and spark plug gap readings into a rating + finding.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -31,6 +31,11 @@
   - Tekmetric auto-saves inspection edits, just like typing them yourself. Read the drafts before adding.
 
   The wording rules are in the WRITE-UPS section below. Cutoffs are in SETTINGS.
+
+  v2.15 changes
+  - BG Lifetime Protection engine service: every 5,000 miles (7,500 diesel), to match the BG LPP delivery sheet (was 10,000).
+  - Measurements: running it again replaces the earlier measurement write-up on a line instead of adding a second copy.
+  - Two-word makes (Land Rover, Alfa Romeo, Aston Martin, Rolls-Royce) are read correctly from the RO title.
 
   v2.5 changes
   - Differentials / transfer case: never recommended more often than every 30,000 miles (DIFF_MIN_MI). A shorter
@@ -108,7 +113,7 @@
   // Lifetime BG Protection Plan — BG's required service intervals (bgprod.com/lpp). Edit if BG changes them.
   //   job = how the shop's BG job reads in Job History (it must also contain "BG")
   const BG_LPP = {
-    engine:  { label: 'Engine',            key: 'oil',        mi: 10000, dieselMi: 7500, svc: 'BG engine service',             job: /oil|engine|moa|epr|lof/i },
+    engine:  { label: 'Engine',            key: 'oil',        mi: 5000,  dieselMi: 7500, svc: 'BG engine service',             job: /oil|engine|moa|epr|lof/i },
     fuel:    { label: 'Fuel / induction',  key: 'fuelInd',    mi: 15000,                 svc: 'BG fuel and air induction service', job: /induction|fuel (system|injection)|throttle|platinum/i },
     trans:   { label: 'Transmission/CVT',  key: 'trans',      mi: 30000,                 svc: 'BG transmission service',       job: /trans|cvt|atf/i },
     cooling: { label: 'Cooling system',    key: 'coolant',    mi: 30000,                 svc: 'BG cooling system service',     job: /cool|antifreeze|radiator/i },
@@ -154,7 +159,7 @@
   }
   function vehicleInfo() {
     const title = document.title;     // "RO #42414: Lindsey Mallory's 2012 Toyota Camry LE - Estimate"
-    const m = title.match(/RO #(\d+):\s*(.*?)'s\s+((?:19|20)\d\d)\s+(\S+(?:[- ]Benz)?)\s+(.*?)\s+-\s+\w/);
+    const m = title.match(/RO #(\d+):\s*(.*?)'s\s+((?:19|20)\d\d)\s+((?:Land Rover|Alfa Romeo|Aston Martin|Rolls[- ]Royce|Mercedes[- ]Benz)\b|\S+)\s+(.*?)\s+-\s+\w/i);
     const engine = T([...document.querySelectorAll('*')].find((e) => e.children.length === 0 && /\d\.\dL \d+Cyl/.test(e.textContent)));
     const odoBtn = [...document.querySelectorAll('main button')].find((b) => /In:/.test(T(b)));
     const odo = odoBtn ? num((T(odoBtn).match(/In:\s*([\d,]+)/) || [])[1]) : 0;
@@ -818,7 +823,7 @@
     const make = cap(v.make || 'the manufacturer');
     const id = rc.num ? `${make} recall ${rc.num}` : 'a manufacturer safety recall';
     // drop a leading "RAM 1500 (DT)" style make/model tag from the Carfax title
-    const mk = (v.make || '').replace(/[^A-Za-z]/g, '');
+    const mk = (v.make || '').replace(/[^A-Za-z -]/g, '');
     let desc = (rc.desc || '').trim();
     if (mk && new RegExp('^' + mk + '\\b', 'i').test(desc)) desc = (/^[^()]{0,30}\([^)]*\)\s*/.test(desc) ? desc.replace(/^[^()]{0,30}\([^)]*\)\s*/, '') : desc.replace(new RegExp('^' + mk + '\\s+\\S+\\s+', 'i'), '')).trim();
     const what = desc ? `, for the following issue: ${desc.toLowerCase()}` : '';
@@ -1107,6 +1112,9 @@
   }
 
   // ---------- Measurements ----------
+  // A paragraph written by an earlier Measurements run (tires, pads, rotors, plug gap)
+  const MEASURE_TEXT = /^(We measured the (tread depth|spark plug gap)|The (front|rear) brake pads measure|The (front|rear) rotors (should|need))/;
+  const keepNonMeasure = (t) => String(t || '').trim().split(/\n\s*\n/).filter((p) => p.trim() && !MEASURE_TEXT.test(p.trim())).join('\n\n');
   function judgeTires(t) {      // t: {LF,RF,LR,RR} in 32nds
     const pos = { LF: 'left front', RF: 'right front', LR: 'left rear', RR: 'right rear' };
     const have = Object.entries(t).filter(([, x]) => x !== null && !isNaN(x));
@@ -1206,7 +1214,7 @@
         judgePlugs(val('gM'), val('gS')),
       ].filter(Boolean);
       body.querySelector('#jih-prev').innerHTML = results.map((r, i) => {
-        const tech = currentFinding(r.item);
+        const tech = keepNonMeasure(currentFinding(r.item));
         return `<div class="d on" data-i="${i}"><label><input type="checkbox" checked><span class="dot jih-${r.rating}"></span>${esc(r.item)}</label>
           ${tech ? `<div class="tech">Tech's finding kept: “${esc(tech.slice(0, 120))}${tech.length > 120 ? '…' : ''}” — the measurement goes below it.</div>` : ''}
           <textarea>${esc(r.text)}</textarea></div>`;
@@ -1227,7 +1235,7 @@
       body.querySelectorAll('#jih-prev .d').forEach((el) => {
         if (!el.querySelector('input').checked) return;
         const r = results[+el.dataset.i];
-        list.push({ item: r.item, text: el.querySelector('textarea').value.trim(), rating: r.rating, mode: currentFinding(r.item) ? 'append' : 'replace' });
+        list.push({ item: r.item, text: el.querySelector('textarea').value.trim(), rating: r.rating, mode: keepNonMeasure(currentFinding(r.item)) ? 'append' : 'replace' });
       });
       if (!list.length) return;
       list.forEach((x) => { if (x.rating) x.mode = x.mode === 'append' ? 'append-measure' : 'measure'; });
@@ -1238,7 +1246,8 @@
         const tr = findRow(x.item);
         if (!tr) { errs.push(`“${x.item}” isn't on this inspection`); continue; }
         const ta = tr.querySelector('textarea[name=finding]');
-        const old = ta ? ta.value.trim() : '';
+        // drop an earlier Measurements write-up on this line, so running it again replaces it instead of doubling it
+        const old = keepNonMeasure(ta ? ta.value : '');
         if (ta) setTextarea(ta, old && x.mode.startsWith('append') ? `${old}\n\n${x.text}` : x.text);
         await sleep(400);
         if (x.rating) clickRating(findRow(x.item) || tr, x.rating);     // the measurement decides the rating

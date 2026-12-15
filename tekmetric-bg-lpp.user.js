@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - BG LPP Delivery Sheet
 // @namespace    spraggins-auto-repair
-// @version      1.4
+// @version      1.5
 // @description  Adds a "🛡 BG LPP" button to every RO. It finds today's BG services on the RO, works out Plan 1 / Plan 2 from the first BG service in our Job History, fills in the BG "LPP Active Delivery Sheet" (gas or diesel) ready to print, and remembers the next-due mileage so a "BG LPP due" note shows the next time the vehicle is in.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @require      https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js
@@ -115,6 +115,8 @@
     return isNaN(d) ? null : d;
   }
   const mdy = (d) => `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`;
+  // YYYY-MM-DD in local time (toISOString() is UTC, which is already tomorrow after about 6 PM here)
+  const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   function parseCSV(t) {
     const rows = []; let row = [], cell = '', q = false;
     for (let i = 0; i < t.length; i++) {
@@ -243,7 +245,7 @@
     const hits = history.filter((j) => isBg(j) && (svc(classify(j.text)) || {}).grp === grp)
       .concat(grp === 'fuel' ? history.filter((j) => isBg(j) && classify(j.text) === 'engfuel') : [])
       .concat(today.filter((j) => (svc(j.k) || {}).grp === grp || (grp === 'fuel' && j.k === 'engfuel')));
-    const s = saved[grp] && saved[grp].first; if (s && s.miles) hits.push({ date: new Date(s.date), miles: s.miles, text: 'saved' });
+    const s = saved[grp] && saved[grp].first; if (s && s.miles) hits.push({ date: new Date(s.date + 'T00:00:00'), miles: s.miles, text: 'saved' });
     if (!hits.length) return null;
     hits.sort((a, b) => ((a.date || 0) - (b.date || 0)) || ((a.miles || 0) - (b.miles || 0)));
     const f = hits[0];
@@ -470,8 +472,8 @@
           const url = URL.createObjectURL(blob);
           if (win) win.location.href = url; else window.open(url, '_blank');
           const firstSave = {};
-          rows.forEach((x) => { const g = svc(x.k).grp; const f = firsts[g]; if (f && f.miles) firstSave[g] = { date: (f.date || new Date()).toISOString().slice(0, 10), miles: f.miles }; });
-          const r = await saveRecord({ type: 'lpp', shop: shopId(), vin: v.vin, ro: v.ro, client: head.client, date: new Date().toISOString().slice(0, 10), odo: num(head.odo),
+          rows.forEach((x) => { const g = svc(x.k).grp; const f = firsts[g]; if (f && f.miles) firstSave[g] = { date: ymd(f.date || new Date()), miles: f.miles }; });
+          const r = await saveRecord({ type: 'lpp', shop: shopId(), vin: v.vin, ro: v.ro, client: head.client, date: ymd(new Date()), odo: num(head.odo),
             first: firstSave, svcs: rows.map((x) => ({ k: x.k, plan: x.plan, next: num(x.next) })), ts: Date.now() });
           const done = `✔ Sheet opened in a new tab — print it with Ctrl+P.${r && r.status < 400 ? ' Next-due miles saved for next visit.' : ' (Couldn\'t reach Google to save the next-due miles — saved on this computer only.)'}`;
           msg.innerHTML = done;

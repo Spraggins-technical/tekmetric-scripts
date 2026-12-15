@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - TV Mode (Job Board, Tech Board + Hours)
 // @namespace    spraggins-auto-repair
-// @version      3.17
+// @version      3.18
 // @description  Big, clean Job Board or Tech Board for a shop TV: hides menus, prices and phone numbers, auto-scrolls and auto-refreshes. Buttons bottom-left, or Alt+T.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        GM_xmlhttpRequest
@@ -347,12 +347,19 @@
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // Saved tally per tech, kept for the current week. A tech is only re-tallied when
   // their job count, total hours or labor $ on the summary changed since last time.
-  const CACHE = 'jms-tv-hours-cache2';
-  let cache = { week: '', techs: {} }, loading = false, lastHrs = '';
-  try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && c.techs) cache = c; } catch {}
+  // one saved tally per shop (Longview and Tyler never mix), shared with the other hours script
+  const cacheKey = () => 'jms-tv-hours-cache3-' + (shopId() || '');
+  const emptyCache = () => ({ week: '', shop: shopId() || '', techs: {} });
+  function syncShop() {        // the page moved to the other shop: load that shop's own saved tally
+    if (cache.shop === (shopId() || '')) return;
+    let c = null; try { c = JSON.parse(localStorage.getItem(cacheKey()) || 'null'); } catch {}
+    cache = c && c.techs && c.shop === (shopId() || '') ? c : emptyCache();
+  }
+  let cache = { week: '', shop: null, techs: {} }, loading = false, lastHrs = '';
+  syncShop();
   const sig = (t) => `${t.jobs}|${t.paid.toFixed(2)}|${t.sales.toFixed(2)}`;
   const weekOf = (range) => range.split('-')[0].trim();   // "Nov 29, 2026"
-  const saveCache = () => { try { localStorage.setItem(CACHE, JSON.stringify(cache)); } catch {} };
+  const saveCache = () => { if (cache.shop === (shopId() || '')) { try { localStorage.setItem(cacheKey(), JSON.stringify(cache)); } catch {} } };
 
   function readSummary() {
     const table = document.querySelector('main table');
@@ -429,10 +436,11 @@
   }
 
   function renderHours() {
+    syncShop();
     const sum = readSummary();
     if (!sum || !sum.range) return;
     const week = weekOf(sum.range);
-    if (cache.week !== week) { cache = { week, techs: {} }; saveCache(); }  // new week: start fresh
+    if (cache.week !== week || cache.shop !== (shopId() || '')) { cache = { ...emptyCache(), week }; saveCache(); }  // new week: start fresh
     cache.summary = { range: sum.range, techs: sum.techs }; cache.ts = Date.now(); saveCache();
     const fresh = (t) => cache.techs[t.name] && cache.techs[t.name].sig === sig(t);
     const todo = sum.techs.filter((t) => t.href && !fresh(t));
@@ -524,12 +532,13 @@
   let tallying = false, tallyTimer = null;
   async function runTally() {
     if (tallying || loading) return;
+    syncShop();
     tallying = true;
     try {
       const sum = await readSummaryFrame();
       if (sum && sum.range) {
         const week = weekOf(sum.range);
-        if (cache.week !== week) cache = { week, techs: {} };
+        if (cache.week !== week || cache.shop !== (shopId() || '')) cache = { ...emptyCache(), week };
         cache.summary = { range: sum.range, techs: sum.techs };
         cache.ts = Date.now();
         saveCache();
@@ -562,6 +571,7 @@
 
   let lastTech = '';
   function renderTechHours() {
+    syncShop();
     const s = cache.summary;
     const techs = s ? s.techs.map((t) => ({ ...t, d: cache.techs[t.name] || null })) : [];
     const allIn = techs.length && techs.every((t) => t.d);
