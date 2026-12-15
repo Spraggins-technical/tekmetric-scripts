@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Inspection Helper (History Checkover + Quick Measurements)
 // @namespace    spraggins-auto-repair
-// @version      2.11
+// @version      2.12
 // @description  On an RO's Inspections tab: "History Checkover" reads Carfax, the shop's Job History and Tekmetric's maintenance schedule and drafts client-friendly findings; "Measurements" turns tire tread, brake pad and spark plug gap readings into a rating + finding.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -1128,8 +1128,9 @@
     const shown = `${mm} mm`;
     const padsAnd = rotor === 'replace' ? `the ${axle} brake pads and rotors` : rotor ? `the ${axle} brake pads and resurfacing the ${axle} rotors` : `the ${axle} brake pads`;
     const extra = rotor ? ' ' + rotWhy : '';
-    if (mm <= PAD_RED_MM) return { item, rating: 'rqr-attn', text: `The ${axle} brake pads measure ${shown}. They are nearly worn through and can start grinding metal-on-metal at any time, which damages the rotors and reduces stopping power.${extra} We recommend replacing ${padsAnd} right away.` };
-    if (mm <= PAD_YELLOW_MM) return { item, rating: 'may-rqr-attn', text: `The ${axle} brake pads measure ${shown}. Pads this thin have very little life left, and waiting too long can damage the rotors.${extra} We recommend replacing ${padsAnd}.` };
+    const newRotors = rotor === 'replace';   // rotors are being replaced anyway, so don't warn about damaging them
+    if (mm <= PAD_RED_MM) return { item, rating: 'rqr-attn', text: `The ${axle} brake pads measure ${shown}. They are nearly worn through and can start grinding metal-on-metal at any time, which ${newRotors ? '' : 'damages the rotors and '}reduces stopping power.${extra} We recommend replacing ${padsAnd} right away.` };
+    if (mm <= PAD_YELLOW_MM) return { item, rating: 'may-rqr-attn', text: `The ${axle} brake pads measure ${shown}. Pads this thin have very little life left${newRotors ? '' : ', and waiting too long can damage the rotors'}.${extra} We recommend replacing ${padsAnd}.` };
     if (rotor) return { item, rating: 'may-rqr-attn', text: `The ${axle} brake pads measure ${shown} and have good life left. ${rotWhy} We recommend ${rotWords} the ${axle} rotors.` };
     return { item, rating: 'good', text: `The ${axle} brake pads measure ${shown} and are in good shape.` };
   }
