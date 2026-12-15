@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Inspection Helper (History Checkover + Quick Measurements)
 // @namespace    spraggins-auto-repair
-// @version      2.13
+// @version      2.14
 // @description  On an RO's Inspections tab: "History Checkover" reads Carfax, the shop's Job History and Tekmetric's maintenance schedule and drafts client-friendly findings; "Measurements" turns tire tread, brake pad and spark plug gap readings into a rating + finding.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -354,7 +354,7 @@
   //  - "We noticed … Unless it has been serviced since then, we recommend …" (direct "we recommend")
   //  - no record: "We don't have a record of …" (not "there's no record")
   //  - never "past due"/"overdue" — Carfax doesn't show everything
-  //  - not due yet: say when it was last done and when it's due
+  //  - not due yet: "… is not due until …" (plus when it was last done, if we know)
   //  - call out good maintenance
   //  - cabin filter always includes BG Frigi-Fresh
   //  - over 150k with no trans service on record: drain-and-fill, never a flush
@@ -533,10 +533,10 @@
         const left = every - since;
         const byDate = ivMo && last.date ? new Date(last.date.getFullYear(), last.date.getMonth() + ivMo, 1) : null;
         const orDate = byDate ? ` or by ${fmtDate(byDate)}, whichever comes first` : '';
-        return { status: 'ok', count, all, text: `The ${name} ${was} last ${verb} ${lastStr}.${C} It isn't due yet — the next one is due around ${fmt(last.miles + every)} miles (about ${fmt(left)} miles from now)${orDate}.` };
+        return { status: 'ok', count, all, text: `The ${name} ${was} last ${verb} ${lastStr}.${C} The next one is not due until ${fmt(last.miles + every)} miles (about ${fmt(left)} miles from now)${orDate}.` };
       }
       if ((ivMo || estMo) && mo != null) {
-        return { status: 'ok', count, all, text: `The ${name} ${was} last ${verb} ${lastStr}.${C} It isn't due yet — the next one is due in about ${Math.max(1, Math.round((ivMo || estMo) - mo))} months.` };
+        return { status: 'ok', count, all, text: `The ${name} ${was} last ${verb} ${lastStr}.${C} The next one is not due until ${fmtDate(new Date(last.date.getFullYear(), last.date.getMonth() + (ivMo || estMo), 1))} (about ${Math.max(1, Math.round((ivMo || estMo) - mo))} months from now).` };
       }
       return { status: 'ok', count, all, text: `The ${name} ${was} last ${verb} ${lastStr}.${C}` };
     }
@@ -544,7 +544,9 @@
     const firstDue = first || every;
     const ageMo = v.year ? (new Date().getFullYear() - v.year) * 12 : 999;
     if (firstDue && v.odo && v.odo < firstDue - DUE_WINDOW_MI && (!ivMo || ageMo < ivMo)) {
-      return { status: 'ok', count: 0, all: [], text: `${citeInterval(key, v, iv, null, firstDue, null) || `The first ${name} is due around ${fmt(firstDue)} miles.`} That's about ${fmt(firstDue - v.odo)} miles from now, so it isn't due yet.` };
+      const is = /plugs|hoses/.test(name) ? 'are' : 'is';
+      const byYear = ivMo && v.year ? ` or ${v.year + Math.round(ivMo / 12)}, whichever comes first` : '';
+      return { status: 'ok', count: 0, all: [], text: `The ${name} ${is} not due until ${fmt(firstDue)} miles (about ${fmt(firstDue - v.odo)} miles from now)${byYear}.${C}` };
     }
     if (highMiTrans) return { status: 'due', count: 0, all: [], text: `We don't have a record of the transmission fluid being serviced.${C} With over ${fmt(TRANS_NO_FLUSH_MI)} miles and no service on record, we recommend a transmission fluid drain-and-fill rather than a full flush — a full flush on a high-mileage transmission that hasn't had regular maintenance can expose pre-existing issues.` };
     return { status: 'due', count: 0, all: [], text: `We don't have a record of the ${name} being ${verb}.${C} Unless it has been serviced since then, we recommend ${rec}${why}.` };
@@ -679,7 +681,7 @@
       } else if (v.odo >= every) {
         add('Drive Belts', 'may-rqr-attn', `We don't have a record of the drive belt being replaced, and the vehicle is at ${fmt(v.odo)} miles. ${cite}, ${why}. Unless it has been replaced since then, we recommend replacing the drive belt.`);
       } else if (v.odo) {
-        add('Drive Belts', 'good', `At ${fmt(v.odo)} miles the drive belt isn't due for replacement yet. ${cite}.`);
+        add('Drive Belts', 'good', `The drive belt is not due until ${fmt(every)} miles (about ${fmt(every - v.odo)} miles from now). ${cite}.`);
       }
     }
     return d;
