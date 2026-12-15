@@ -12,7 +12,7 @@ keep answers short, and do the git work yourself.
 
 Every Tekmetric URL contains the shop id: `/admin/shop/<id>/...`. Scripts decide which shop they're on from the URL.
 All scripts work at both shops (`SHOPS = ['10130', '12649']` where a script checks). Exceptions: the sticker printer
-only prints Longview's stickers and the label has the Longview address; the Google Sheet (TV notes, Announce tab) is shared by both shops.
+only prints Longview's stickers (Tyler uses its own oil sticker system, not ours).
 
 ## Golden rules
 1. **Never change anything on a real repair order while testing.** Read-only exploring is fine. If a test must type into
@@ -37,7 +37,7 @@ only prints Longview's stickers and the label has the Longview address; the Goog
 | tekmetric-tech-board-hours | Hours tally on the desktop Tech Board | any |
 | tekmetric-payroll-tally | Billed vs total hours for payroll | payroll PC |
 | tekmetric-new-vehicle-announcer | Chime + Google US English voice when a vehicle is assigned; "Client waiting" if the chair is red | announcer PC |
-| tekmetric-sheet-announcer | Speaks messages typed in the Google Sheet "Announce" tab | announcer PC (not the TV PC) |
+| tekmetric-sheet-announcer | Speaks messages typed in the Google Sheet: "Announce" tab = Longview, "Announce Tyler" = Tyler (picked from the shop in the URL) | announcer PC (not the TV PC) |
 | tekmetric-inspection-helper | History Checkover + Measurements on the Inspections tab (see rules below) | tech/advisor PCs |
 | tekmetric-oil-sticker | "🖨 Oil Sticker" sender; also adds Customer Concern "Next oil change due" | every PC |
 | tekmetric-sticker-printer | Prints the stickers on the DYMO at the TV PC (DYMO Connect web service, HTML backup) | TV PC only |
@@ -50,7 +50,8 @@ only prints Longview's stickers and the label has the Longview address; the Goog
 
 ## Shared Google pieces
 - Sheet "Shop TV Board": `1lrxZhCwyhs8T3H_lBf3tv-sCReHQ46XvkksJ2EDfE0g`. Tabs in order:
-  `Untitled` (TV notes — **must stay the first tab**, the TV reads the first sheet), `Sticker Requests` (form responses), `Announce`.
+  `Untitled` (TV notes — **must stay the first tab**, the TV reads the first sheet; columns Note, Show until, Color, Shop = Longview/Tyler/Both, blank = Both),
+  `Sticker Requests` (form responses), `Announce` (Longview announcements), `Announce Tyler` (Tyler announcements).
   Read with `https://docs.google.com/spreadsheets/d/<id>/gviz/tq?tqx=out:csv&sheet=<tab name>`.
 - Google Form (writes to `Sticker Requests`): POST `https://docs.google.com/forms/d/e/1FAIpQLScnR3gxJSsISBJ7ozBFPh3cj0Hgui8XpSGWMU_ClPP_gq7t8g/formResponse`,
   field `entry.1398448748` = a JSON string. Payload types:
@@ -98,9 +99,8 @@ Tires: U.S. AutoForce (shop.usautoforce.com) and NTW (order.ntw.com). Parts via 
 - Inspection helper only fills the regular DVI template. The Diesel Vehicle Inspection and Used Vehicle Pre-Purchase
   Inspection templates aren't mapped yet. It also only uses the first inspection on the RO.
 - Follow Up, Tire Lookup and BG LPP were turned on for Tyler (`12649`) on 12/15; not yet tried on a real Tyler RO.
-- Tyler oil stickers: the Oil Sticker button works at Tyler, but nothing prints them (the printer only prints Longview's,
-  and the label has the Longview address/phone). Needs a Tyler DYMO PC, Tyler's address/phone, and a per-PC shop setting.
-- TV notes and the Announce tab are one shared sheet, so both shops see/hear the same messages. Ask if they should be split.
+- Oil Sticker button still shows at Tyler, but Tyler uses its own sticker system and nothing prints Tyler requests.
+  Ask whether to hide it at Tyler (it also adds the "Next oil change due" concern).
 - Not yet confirmed on a real RO: BG LPP with real approved BG jobs, the Customer Concern save with the PDF attached,
   and the oil sticker's "Next oil change due" concern.
 - BG diesel sheet in `bg/` may be BG's sample version. The gas one was replaced with the real one on 12/15. Ask the owner

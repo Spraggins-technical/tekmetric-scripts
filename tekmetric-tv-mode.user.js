@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - TV Mode (Job Board, Tech Board + Hours)
 // @namespace    spraggins-auto-repair
-// @version      3.16
+// @version      3.17
 // @description  Big, clean Job Board or Tech Board for a shop TV: hides menus, prices and phone numbers, auto-scrolls and auto-refreshes. Buttons bottom-left, or Alt+T.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        GM_xmlhttpRequest
@@ -654,7 +654,7 @@
         }
         sheetErr = '';
         sheetNotes = parseCSV(r.responseText).slice(1)
-          .map((c) => ({ text: (c[0] || '').trim(), until: (c[1] || '').trim(), color: (c[2] || '').trim().toLowerCase() }))
+          .map((c) => ({ text: (c[0] || '').trim(), until: (c[1] || '').trim(), color: (c[2] || '').trim().toLowerCase(), shop: (c[3] || '').trim().toLowerCase() }))
           .filter((n) => n.text);
         try { localStorage.setItem(SHEET_CACHE, JSON.stringify(sheetNotes)); } catch {}
         renderNotes();
@@ -670,9 +670,12 @@
     return days < 6 ? 'until ' + dt.toLocaleDateString([], { weekday: 'short' })
                     : 'until ' + dt.toLocaleDateString([], { month: 'short', day: 'numeric' });
   }
+  // Sheet column D "Shop": Longview, Tyler or Both (blank = Both)
+  const NOTE_SHOPS = { longview: '10130', sar1: '10130', tyler: '12649', sar2: '12649' };
+  const noteForHere = (n) => { const s = NOTE_SHOPS[n.shop || '']; return !s || s === shopId(); };
   function currentNotes() {
     const now = Date.now();
-    return [...sheetNotes, ...localNotes()]
+    return [...sheetNotes.filter(noteForHere), ...localNotes()]
       .map((n) => ({ ...n, ms: untilMs(n.until) }))
       .filter((n) => !n.ms || n.ms >= now);
   }

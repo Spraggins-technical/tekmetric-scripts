@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         Tekmetric - Sheet Announcer (Shop TV Board → "Announce" tab)
+// @name         Tekmetric - Sheet Announcer (Shop TV Board → "Announce" / "Announce Tyler" tab)
 // @namespace    spraggins-auto-repair
-// @version      1.1
-// @description  Reads out loud anything typed in a new row of the "Announce" tab of the Shop TV Board Google Sheet — same 3-tone chime and Google US English voice as the new-vehicle announcements.
+// @version      1.2
+// @description  Reads out loud anything typed in a new row of that shop's "Announce" tab ("Announce" = Longview, "Announce Tyler" = Tyler) in the Shop TV Board Google Sheet — same 3-tone chime and Google US English voice as the new-vehicle announcements.
 // @match        https://shop.tekmetric.com/*
 // @grant        GM_xmlhttpRequest
 // @connect      docs.google.com
@@ -18,7 +18,8 @@
   HOW TO USE
   - Install on the announcement PC (NOT the TV computer). Keep any Tekmetric page open there
     (the Tech Board is fine). It works alongside the New Vehicle Announcer — they take turns.
-  - In the "Shop TV Board" Google Sheet, open the "Announce" tab and type in a NEW row:
+  - In the "Shop TV Board" Google Sheet, open your shop's tab — "Announce" (Longview) or
+    "Announce Tyler" (Tyler) — and type in a NEW row. Each shop only hears its own tab:
         A: what to say            e.g.  Lunch is here!
         B: times (optional 1–3)   e.g.  2
     Within about 20 seconds that PC chimes and reads it once (or the number of times in B).
@@ -40,7 +41,7 @@
 
   // ================= SETTINGS =================
   const SHEET_ID     = '1lrxZhCwyhs8T3H_lBf3tv-sCReHQ46XvkksJ2EDfE0g';   // "Shop TV Board"
-  const SHEET_TAB    = 'Announce';
+  const SHEET_TABS   = { '10130': 'Announce', '12649': 'Announce Tyler' };   // each shop reads its own tab (by the shop in the Tekmetric URL)
   const CHECK_SEC    = 20;     // how often to look at the sheet
   const VOICE_NAME   = 'Google US English';  // falls back to 'Google UK English Female', then any English voice
   const CHIME        = true;
@@ -176,10 +177,14 @@
     if (cell || row.length) { row.push(cell); rows.push(row); }
     return rows;
   }
-  const SEEN = 'jsa-seen';
+  const shopId = () => (location.pathname.match(/\/shop\/(\d+)/) || [])[1] || '';
+  // Longview keeps the old memory key so nothing already read gets read again
+  const seenKey = (shop) => shop === '10130' ? 'jsa-seen' : 'jsa-seen-' + shop;
   let lastErr = '';
   function check() {
     if (!isLeader()) return;
+    const shop = shopId(), SHEET_TAB = SHEET_TABS[shop], SEEN = seenKey(shop);
+    if (!SHEET_TAB) return;   // not on a shop page (e.g. login screen) — wait until we know which shop this is
     GM_xmlhttpRequest({
       method: 'GET',
       url: `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SHEET_TAB)}&headers=1&_=${Date.now()}`,
@@ -214,7 +219,7 @@
     });
   }
   // keep "last seen" fresh while this PC has Tekmetric open, so a short gap doesn't count as "was off"
-  setInterval(() => { if (!isLeader()) return; try { const p = JSON.parse(localStorage.getItem(SEEN) || 'null'); if (p) { p.ts = Date.now(); localStorage.setItem(SEEN, JSON.stringify(p)); } } catch {} }, 60000);
+  setInterval(() => { if (!isLeader() || !SHEET_TABS[shopId()]) return; const SEEN = seenKey(shopId()); try { const p = JSON.parse(localStorage.getItem(SEEN) || 'null'); if (p) { p.ts = Date.now(); localStorage.setItem(SEEN, JSON.stringify(p)); } } catch {} }, 60000);
   setInterval(check, CHECK_SEC * 1000);
   setTimeout(check, 3000);
 })();
