@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Tire Lookup (U.S. AutoForce + NTW)
 // @namespace    spraggins-auto-repair
-// @version      1.2
+// @version      1.3
 // @description  Adds a "🛞 Tires" button to every RO. Type (or confirm) the tire size once, then one click copies it and opens U.S. AutoForce and/or NTW. The size is remembered for that vehicle, and it fills the size box on the tire site when it can.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @match        https://shop.usautoforce.com/*
@@ -33,17 +33,24 @@
   const SITES = { usaf: { name: 'U.S. AutoForce', url: 'https://shop.usautoforce.com/' }, ntw: { name: 'NTW', url: 'https://order.ntw.com/' } };
   // ======================================
 
-  const SIZE_RE = /\b(P|LT)?\s?(\d{3})\s?\/\s?(\d{2})\s?Z?R\s?(\d{2}(?:\.\d)?)\b/i;
+  // Metric: 225/65R17, P215/55ZR17, LT265/70R17, 265/70R17LT, 245/75/16, 245-75-16, 245 75 16, 2256517
+  // Flotation: 35x12.50R20LT, 33X12.5-15, 31x10.50R15, 37 x 13.50 R 22
+  const METRIC_RE = /\b(P|LT|ST|T)?\s?([1-3]\d{2})\s?[\/\s-]\s?([2-9][05])\s?(?:Z?R|[\/\s-])\s?(1\d|2[0-6])(\.5)?\s?(LT)?(?!\d|\.\d)/i;
+  const FLOAT_RE  = /\b(2[6-9]|3\d|4[0-4])\s?[xX×]\s?(\d{1,2}(?:\.\d{1,2})?)\s?(?:Z?R|-|\/|\s)\s?(1[4-9]|2\d)(\.5)?\s?(LT)?(?!\d|\.\d)/;
+  const COMPACT_RE = /^(P|LT)?([1-3]\d{2})([2-9][05])(1\d|2[0-6])(LT)?$/i;
   function parseSize(s) {
-    s = String(s || '').trim().toUpperCase();
-    let m = s.match(SIZE_RE);
-    if (m) return { pre: (m[1] || '').toUpperCase(), w: m[2], a: m[3], r: m[4] };
-    m = s.replace(/\s/g, '').match(/^(P|LT)?(\d{3})(\d{2})(\d{2})$/);       // 2256517
-    if (m) return { pre: m[1] || '', w: m[2], a: m[3], r: m[4] };
+    s = String(s || '').trim();
+    let m = s.match(FLOAT_RE);
+    if (m) { let w = m[2]; if (/^\d+\.\d$/.test(w)) w += '0'; return { kind: 'float', d: m[1], w, r: m[3] + (m[4] || '') }; }
+    m = s.match(METRIC_RE);
+    if (m) return { kind: 'metric', pre: (m[1] || '').toUpperCase(), w: m[2], a: m[3], r: m[4] + (m[5] || ''), suf: m[6] ? 'LT' : '' };
+    m = s.replace(/\s/g, '').match(COMPACT_RE);
+    if (m) return { kind: 'metric', pre: (m[1] || '').toUpperCase(), w: m[2], a: m[3], r: m[4], suf: m[5] ? 'LT' : '' };
     return null;
   }
-  const pretty = (z) => `${z.pre}${z.w}/${z.a}R${z.r}`;
-  const compact = (z) => `${z.w}${z.a}${z.r.replace('.', '')}`;
+  const findSize = (text) => { const t = String(text || ''); const m = t.match(FLOAT_RE) || t.match(METRIC_RE); return m ? parseSize(m[0]) : null; };
+  const pretty = (z) => z.raw ? z.raw : z.kind === 'float' ? `${z.d}X${z.w}R${z.r}LT` : `${z.pre}${z.w}/${z.a}R${z.r}${z.suf && !z.pre ? 'LT' : ''}`;
+  const compact = (z) => z.raw ? z.raw : z.kind === 'float' ? `${z.d}${z.w.replace('.', '')}${z.r.replace('.', '')}` : `${z.w}${z.a}${z.r.replace('.', '')}`;
 
   // ---------- on the tire sites: fill the size box if we came from Tekmetric ----------
   if (/usautoforce\.com|ntw\.com/.test(location.hostname)) {
@@ -82,11 +89,38 @@
   const vin = () => (sidebarValue('VIN').match(/[A-HJ-NPR-Z0-9]{17}/i) || [''])[0].toUpperCase();
   const MEM = 'jtl-sizes';
   const mem = () => { try { return JSON.parse(localStorage.getItem(MEM) || '{}'); } catch { return {}; } };
-  function guessSize() {
+  const roId = () => (location.pathname.match(/\/repair-orders\/(\d+)/) || [])[1] || '';
+  const RO_MEM = 'jtl-ro-sizes';
+  function scanPage() {           // tire size written anywhere on the tab you're looking at (findings, concerns, notes)
+    const texts = [...document.querySelectorAll('textarea, input[type=text]')].map((t) => t.value).concat(T(document.querySelector('main')));
+    for (const t of texts) { const z = findSize(t); if (z) return z; }
+    return null;
+  }
+  function rememberFromPage() {   // runs in the background, so a size seen on the Inspections tab is known on every tab
+    if (!onRO()) return;
+    const z = scanPage(); if (!z) return;
+    try { const m = JSON.parse(localStorage.getItem(RO_MEM) || '{}'); if (m[roId()] !== pretty(z)) { m[roId()] = pretty(z); localStorage.setItem(RO_MEM, JSON.stringify(m)); } } catch {}
+  }
+  setInterval(rememberFromPage, 3000);
+  async function peekInspections() {   // last resort: look at the Inspections tab for a moment, then go back
+    const tabs = [...document.querySelectorAll('[role=tab]')];
+    const was = tabs.find((t) => t.getAttribute('aria-selected') === 'true');
+    const ins = tabs.find((t) => T(t).split('\n')[0] === 'Inspections');
+    if (!ins || ins === was) return null;
+    ins.click();
+    let z = null;
+    for (let i = 0; i < 20 && !z; i++) { await new Promise((r) => setTimeout(r, 250)); if (i > 4) z = scanPage(); }
+    if (was) was.click();
+    return z;
+  }
+  async function guessSize() {
+    const z = scanPage();
+    if (z) return { size: pretty(z), from: 'found on this RO' };
+    try { const s = JSON.parse(localStorage.getItem(RO_MEM) || '{}')[roId()]; if (s) return { size: s, from: 'found on this RO' }; } catch {}
     const v = vin(); const saved = v && mem()[v];
     if (saved) return { size: saved, from: 'used last time for this vehicle' };
-    const texts = [...document.querySelectorAll('textarea')].map((t) => t.value).concat(T(document.querySelector('main')));
-    for (const t of texts) { const m = String(t).match(SIZE_RE); if (m) return { size: pretty(parseSize(m[0])), from: 'found on this RO' }; }
+    const z2 = await peekInspections();
+    if (z2) return { size: pretty(z2), from: 'found in the inspection' };
     return { size: '', from: '' };
   }
 
@@ -109,10 +143,10 @@
   wrap.querySelector('.go').onclick = openPop;
   setInterval(() => { wrap.style.display = onRO() ? '' : 'none'; if (!onRO()) { const p = document.getElementById('jtl-pop'); if (p) p.remove(); } }, 800);
 
-  function openPop() {
+  async function openPop() {
     let p = document.getElementById('jtl-pop');
     if (p) { p.remove(); return; }
-    const g = guessSize(), b = wrap.getBoundingClientRect();
+    const g = await guessSize(), b = wrap.getBoundingClientRect();
     p = document.createElement('div');
     p.id = 'jtl-pop';
     p.style.left = Math.min(innerWidth - 320, Math.max(8, b.left)) + 'px';
@@ -128,8 +162,9 @@
     $('.sz').onkeydown = (e) => { if (e.key === 'Enter') $('.both').click(); };
     p.querySelectorAll('.b button').forEach((btn) => {
       btn.onclick = () => {
-        const z = parseSize($('.sz').value);
-        if (!z) { $('.src').textContent = '⚠ That doesn\'t look like a tire size — try 225/65R17.'; return; }
+        const typed = $('.sz').value.trim();
+        if (!typed) { $('.src').textContent = 'Type the tire size first.'; return; }
+        const z = parseSize(typed) || { raw: typed.toUpperCase().replace(/\s+/g, '') };   // anything else is sent exactly as typed
         $('.sz').value = pretty(z);
         const v = vin(); if (v) { const m = mem(); m[v] = pretty(z); try { localStorage.setItem(MEM, JSON.stringify(m)); } catch {} }
         try { navigator.clipboard.writeText(compact(z)); } catch {}
