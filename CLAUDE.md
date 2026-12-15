@@ -1,0 +1,94 @@
+# Spraggins Auto Repair — Tekmetric Tampermonkey scripts
+
+Userscripts that add buttons and helpers to Tekmetric (shop.tekmetric.com) for Spraggins Auto Repair.
+The owner (JMS, shop mechanic and Tekmetric admin) is not a programmer: explain things in plain shop language,
+keep answers short, and do the git work yourself.
+
+## Shops
+| Tekmetric shop id | Name | Town |
+|---|---|---|
+| `10130` | SAR1 | Longview, TX |
+| `12649` | SAR2 | Tyler, TX |
+
+Every Tekmetric URL contains the shop id: `/admin/shop/<id>/...`. Scripts decide which shop they're on from the URL.
+Most new scripts are Longview-only for now (`SHOPS = ['10130']`); Review works at both.
+
+## Golden rules
+1. **Never change anything on a real repair order while testing.** Read-only exploring is fine. If a test must type into
+   a box (chat, concern dialog), clear it / click Cancel. Ask before saving anything to an RO.
+2. **Every change to a script = raise `@version`.** Tampermonkey only updates when the version goes up.
+3. Commit and push to `main` when a change is done. The scripts auto-update on every shop PC from
+   `https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/<file>` (GitHub caches ~5 min).
+4. Keep each script self-contained (no shared files) — each is installed separately. Keep the header block:
+   `@match https://shop.tekmetric.com/admin/shop/*`, `@updateURL`/`@downloadURL` to the raw GitHub URL,
+   `if (window.top !== window) return;` guard, and the `// UPDATES:` comment.
+5. Client-facing wording says **"client"**, never "customer".
+6. Buttons are draggable by a ⠿ handle (position saved in localStorage) and stack in the left sidebar on RO pages:
+   Oil Sticker (bottom 18px), Review (66), Tires (114), BG LPP (162). Don't cover Tekmetric's bottom bar.
+7. Also update `README.md` (install table) when adding a script. A copy of every script also goes on the shop's
+   flash drive folder `D:\Tekmetric Flash Script` when the owner asks.
+
+## Scripts
+| File | What it does | Runs on |
+|---|---|---|
+| tekmetric-advisor-nudges | Job Board flashing nudges (e.g. "Waiting on Customer" label) | advisor PCs |
+| tekmetric-tv-mode | Shop TV: Tech Board + weekly tech hours, notes, announcements | TV PC |
+| tekmetric-tech-board-hours | Hours tally on the desktop Tech Board | any |
+| tekmetric-payroll-tally | Billed vs total hours for payroll | payroll PC |
+| tekmetric-new-vehicle-announcer | Chime + Google US English voice when a vehicle is assigned; "Client waiting" if the chair is red | announcer PC |
+| tekmetric-sheet-announcer | Speaks messages typed in the Google Sheet "Announce" tab | announcer PC (not the TV PC) |
+| tekmetric-inspection-helper | History Checkover + Measurements on the Inspections tab (see rules below) | tech/advisor PCs |
+| tekmetric-oil-sticker | "🖨 Oil Sticker" sender; also adds Customer Concern "Next oil change due" | every PC |
+| tekmetric-sticker-printer | Prints the stickers on the DYMO at the TV PC (DYMO Connect web service, HTML backup) | TV PC only |
+| tekmetric-follow-up | "📞 Follow Up" call list from Reports → Declined Jobs (Marketable), shared "Called" notes | advisor PCs |
+| tekmetric-review-request | "⭐ Review" types a thank-you + Google review link into the RO Chat (advisor presses Send) | advisor PCs |
+| tekmetric-tire-lookup | "🛞 Tires" copies the tire size and opens U.S. AutoForce + NTW (GM_openInTab) | advisor PCs |
+| tekmetric-bg-lpp | "🛡 BG LPP" fills the BG LPP Active Delivery Sheet PDF (pdf-lib) from today's BG jobs, saves it as a Customer Concern with the PDF as media, shows "coming due" next visit | advisor PCs |
+
+`bg/` holds the blank BG sheets (`BG_LPP_Gas_Delivery_Sheet.pdf`, `BG_LPP_Diesel_Delivery_Sheet.pdf`, AcroForm). Don't rename them.
+
+## Shared Google pieces
+- Sheet "Shop TV Board": `1lrxZhCwyhs8T3H_lBf3tv-sCReHQ46XvkksJ2EDfE0g`. Tabs in order:
+  `Untitled` (TV notes — **must stay the first tab**, the TV reads the first sheet), `Sticker Requests` (form responses), `Announce`.
+  Read with `https://docs.google.com/spreadsheets/d/<id>/gviz/tq?tqx=out:csv&sheet=<tab name>`.
+- Google Form (writes to `Sticker Requests`): POST `https://docs.google.com/forms/d/e/1FAIpQLScnR3gxJSsISBJ7ozBFPh3cj0Hgui8XpSGWMU_ClPP_gq7t8g/formResponse`,
+  field `entry.1398448748` = a JSON string. Payload types:
+  - oil sticker: `{id, ts, shop, ro, date, miles}` — the printer only prints rows with `id` and no `test`.
+  - follow-up note: `{type:'followup', shop, ro, called, note, ts}` — **no `id`**.
+  - BG LPP record: `{type:'lpp', shop, vin, ro, client, date, odo, first, svcs:[{k,plan,next}], ts}` — **no `id`**.
+- Review links (Google short links): Longview `https://g.page/r/CRC5CY81vgGyEAE/review`, Tyler `https://g.page/r/CToGf0mceUNvEAE/review`.
+
+## Tekmetric page notes (DOM)
+- RO tabs are `[role=tab]` (Summary, Inspections, Estimate, Work-In-Progress, Payment). RO URL: `/repair-orders/<id>`.
+- Estimate → Vehicle Issues: `[data-testid=vehicle-issues-tab]`, `add-customer-concern`, `add-technician-concern`, `job-history-tab`.
+  Jobs are `[data-testid^="job-table-<n>"]`; status text "Approved on …" / "Declined on …".
+- Customer Concern dialog: `textarea[name=concern]`, `textarea[name=techComment]` (finding), `input[type=file]`
+  (accepts pdf; set `.files` with DataTransfer + dispatch `change`; each file shows a `.h-20.w-20` tile), Save button.
+- Technician Concern dialog: rating combobox (`Checked & Okay`, `May Require Attention Soon`, `Requires Immediate Attention`, `Not Applicable`),
+  `textarea[name=inspectionTask]`, `textarea[name=finding]`, file input.
+- RO Chat: `[data-testid=ro-sidebar-chat-button]`, textarea placeholder "Type a message..." (set value with the native setter + `input` event). Chat = SMS, so links can't be hidden behind text.
+- Inspection rows: `textarea[name=finding]`; ratings `svg[data-testid=good|may-rqr-attn|rqr-attn|na]`.
+- Declined Jobs report: `/admin/shop/<id>/reports/customer/declined-jobs?start=<ISO with offset>&end=<ISO>&page=N`.
+  First cell of each row is a `<th>` with the RO link. Slow: ~15 s per 100 rows; use the pager's last button to go next.
+- Shop switcher: SAR1/SAR2 links `/admin/shop/<id>/repair-orders`.
+
+## Inspection & maintenance rules (inspection helper + any write-ups)
+- Recommendations are based on mileage/age/service history only — the script can't see the vehicle. Keep a tech's own visual finding; add history below it.
+- Write for a client who doesn't know cars: personal, plain, polished. Cite the interval ("Ford recommends replacing the engine air filter every 30,000 miles"; shop standards say "We recommend…").
+- No-record phrasing: "We don't have a record of X… Unless it has been serviced since then, we recommend Y to <benefit>." Never "well past due"/"overdue" — Carfax isn't complete.
+- Praise good maintenance history. For items not due yet, say when last done and when next due. Multiple items on one line → one bullet each.
+- Sources: Carfax first, then our own Tekmetric Job History. Vehicle-specific factory intervals beat generic rules.
+- Shop standards: transmission fluid every 30,000 mi; radiator hoses 10 years or 100,000 mi; drive (serpentine/accessory) belt 90,000–100,000 mi (recommend at 90k).
+- Over 150,000 mi with no transmission service on record: recommend a drain-and-fill, **never a flush**.
+- Brake fluid: shop uses BG DOT4. If the vehicle calls for DOT3, leave BG out of the brake fluid recommendation.
+- Cabin air filter always includes the BG Frigi-Fresh treatment.
+- Tires: ≤2/32" red; 3/32" yellow + recommend replacement; 4/32" yellow, plan to replace soon.
+- Brake pads (front/rear only): ≤2 mm red, replace now; 3 mm yellow + recommend replacement.
+- BG Lifetime Protection Plan: plan set by mileage at the FIRST BG service per system — Plan 1 ≤50,000, Plan 2 ≤75,000; over 75,000 not eligible,
+  except a gas engine starting with a BG Dynamic Engine Restoration (Plan 2, 75,001–125,000, engine & fuel only). Vehicle ≤20 years old.
+  Next due: fuel services every 15,000 mi; other maintenance services every 30,000 mi; engine at the oil interval (5,000 gas / 7,500 diesel). 500-mile grace.
+  Don't tick the plan box if the vehicle isn't eligible. Shop KF65 induction kit = BG 261 + 44K (208) = "Fuel System Service".
+- Oil sticker: 6 months and +5,000 mi (diesel +7,500), DYMO "LUBE STICKER" label (Small30334).
+
+## Vendors
+Tires: U.S. AutoForce (shop.usautoforce.com) and NTW (order.ntw.com). Parts via PartsTech. Brakes DFC. Batteries O'Reilly Super Start only.
