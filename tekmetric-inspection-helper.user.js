@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Inspection Helper (History Checkover + Quick Measurements)
 // @namespace    spraggins-auto-repair
-// @version      2.7
+// @version      2.8
 // @description  On an RO's Inspections tab: "History Checkover" reads Carfax, the shop's Job History and Tekmetric's maintenance schedule and drafts client-friendly findings; "Measurements" turns tire tread, brake pad and spark plug gap readings into a rating + finding.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -78,6 +78,7 @@
   const DUE_WINDOW_MI    = 1000;  // "due" if within this many miles of the interval
   const TRANS_NO_FLUSH_MI = 150000; // over this with no trans service on record = drain-and-fill, never a flush
   const HOSE_YEARS = 10, HOSE_MILES = 100000;   // radiator hoses
+  const BELT_MILES = 90000, BELT_MILES_MAX = 100000;   // drive (serpentine/accessory) belts: recommend at 90k, cite 90k–100k
   // Makes that use DOT4 brake fluid (gets the BG DOT4 brake flush). Everything else: plain brake fluid flush, no BG.
   const DOT4_MAKES = /audi|bmw|mercedes|volkswagen|\bvw\b|volvo|porsche|mini|jaguar|land rover|range rover|saab|fiat|alfa|maserati/i;
   // Oil changes: never stretch past these, even if the factory schedule allows longer
@@ -260,7 +261,7 @@
   // ================= SERVICES =================
   // carfax/job = what counts as "done" in Carfax wording / shop job names; sched = matching line in Tekmetric's schedule
   // verb = how the history line reads: "the engine air filter was last replaced" / "the oil change was last done"
-  const VERB = { engineAir: 'replaced', cabinAir: 'replaced', fuelFilter: 'replaced', plugs: 'replaced', timing: 'replaced', hoses: 'replaced', hvFilter: 'cleaned' };
+  const VERB = { engineAir: 'replaced', cabinAir: 'replaced', fuelFilter: 'replaced', plugs: 'replaced', timing: 'replaced', hoses: 'replaced', belts: 'replaced', hvFilter: 'cleaned' };
   const SERVICES = {
     oil:        { name: 'oil change', carfax: /oil and filter changed|oil changed/i, job: /\boil\b.*(change|service)|\blof\b|oil & filter|oil and filter/i, sched: /engine oil/i },
     rotation:   { name: 'tire rotation', carfax: /tires? rotated/i, job: /rotat/i, sched: /rotate tire/i },
@@ -276,6 +277,8 @@
     psFluid:    { name: 'power steering fluid service', carfax: /power steering[^|]*(flushed|changed|replaced|serviced)/i, job: /power steering (fluid|flush|service)/i, sched: /power steering fluid/i },
     hvFilter:   { name: 'hybrid battery intake filter', carfax: /(hybrid|hv|traction) battery[^|]*filter|battery (cooling|intake) filter/i, job: /(hybrid|hv|traction) battery[^|]*filter|battery (cooling|intake) filter/i, sched: /(hybrid|hv|traction|high voltage) battery[^|]*filter|battery (cooling|intake) filter|^battery filter/i },
     fuelInd:    { name: 'fuel and air induction service', carfax: /fuel (system|injection)[^|]*clean|induction/i, job: /induction|fuel (system|injection)/i, sched: /^$/ },
+    belts:      { name: 'drive belt', carfax: /(serpentine|drive|accessory|v-?ribbed|fan|alternator) belts?[^|]*replaced|(?<!timing )\bbelts?(\(s\))? replaced/i,
+                  job: /^(?!.*inspect)(?=.*(serpentine|drive|accessory|v-?ribbed) belt)/i, sched: /drive belt|accessory belt|serpentine|v-?ribbed belt/i },
     hoses:      { name: 'radiator hoses', carfax: /(radiator|coolant) hoses?[^|]*replaced/i, job: /radiator hose|coolant hose/i, sched: /cooling system hoses?$/i },
   };
   // the differential wording depends on the drivetrain
@@ -607,6 +610,27 @@
       add('Radiator Hoses', 'may-rqr-attn', `We don't have a record of the radiator hoses being replaced, and the vehicle is ${why}. We recommend replacing radiator hoses every ${HOSE_YEARS} years or ${fmt(HOSE_MILES)} miles, because rubber hoses break down from the inside over time and can burst without warning. Unless they have been replaced since then, we recommend replacing the radiator hoses to help prevent overheating.`);
     } else if (hoseDone) {
       add('Radiator Hoses', 'good', `The radiator hoses were last replaced ${hoseDone.miles ? 'at ' + fmt(hoseDone.miles) + ' miles' : 'in ' + fmtDate(hoseDone.date)}. We recommend replacing radiator hoses every ${HOSE_YEARS} years or ${fmt(HOSE_MILES)} miles.`);
+    }
+
+    // Drive belts (serpentine/accessory): the vehicle's own schedule if it lists a replacement interval, otherwise 90,000–100,000 miles
+    {
+      const make = (v.make || '').replace(/^./, (c) => c.toUpperCase());
+      const iv = intervalFromSchedule('belts', sched);
+      const every = iv && iv.mi ? iv.mi : BELT_MILES;
+      const cite = iv && iv.mi && make ? `${make} recommends replacing the drive belt every ${fmt(every)} miles` : `We recommend replacing the drive belt every ${fmt(BELT_MILES)} to ${fmt(BELT_MILES_MAX)} miles`;
+      const why = 'because the rubber cracks and stretches with age and miles, and if the belt breaks the vehicle can lose charging, power steering and engine cooling';
+      const b = lastDone('belts', carfax, jobs).last;
+      if (b && b.miles && v.odo) {
+        const since = v.odo - b.miles;
+        if (since >= every) add('Drive Belts', 'may-rqr-attn', `The drive belt was last replaced at ${fmt(b.miles)} miles${b.date ? ' (' + fmtDate(b.date) + ')' : ''}, ${fmt(since)} miles ago. ${cite}, ${why}. Unless it has been replaced since then, we recommend replacing the drive belt.`);
+        else add('Drive Belts', 'good', `The drive belt was last replaced at ${fmt(b.miles)} miles${b.date ? ' (' + fmtDate(b.date) + ')' : ''}, ${fmt(since)} miles ago. ${cite}, so it is due again around ${fmt(b.miles + every)} miles.`);
+      } else if (b) {
+        add('Drive Belts', 'good', `The drive belt was last replaced in ${fmtDate(b.date)} (mileage at the time isn't on record). ${cite}.`);
+      } else if (v.odo >= every) {
+        add('Drive Belts', 'may-rqr-attn', `We don't have a record of the drive belt being replaced, and the vehicle is at ${fmt(v.odo)} miles. ${cite}, ${why}. Unless it has been replaced since then, we recommend replacing the drive belt.`);
+      } else if (v.odo) {
+        add('Drive Belts', 'good', `At ${fmt(v.odo)} miles the drive belt isn't due for replacement yet. ${cite}.`);
+      }
     }
     return d;
   }
