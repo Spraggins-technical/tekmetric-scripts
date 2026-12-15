@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Oil Sticker (send to sticker printer)
 // @namespace    spraggins-auto-repair
-// @version      1.2
+// @version      1.3
 // @description  Adds a "🖨 Oil Sticker" button to every RO. It fills in the next oil change date (+6 months) and mileage (+5,000, or +7,500 for diesels) and sends the sticker to the DYMO printer on the shop TV computer.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        GM_xmlhttpRequest
@@ -14,7 +14,7 @@
 //   To push a change: raise @version above, then upload the file to the repository (same name).
 
 /*
-  HOW TO USE (any shop computer)
+  HOW TO USE (Longview computers — the button is hidden at Tyler, which uses its own sticker system)
   - Open an RO. Click "🖨 Oil Sticker" (bottom-left; drag it by "⠿" to move it, double-click "⠿" to put it back).
   - Check the date and mileage (you can change them), then click "Send to sticker printer".
   - The sticker prints on the DYMO at the shop TV computer within about 10 seconds.
@@ -36,12 +36,13 @@
   const MILES_DIESEL = 7500;
   const FORM_URL    = 'https://docs.google.com/forms/d/e/1FAIpQLScnR3gxJSsISBJ7ozBFPh3cj0Hgui8XpSGWMU_ClPP_gq7t8g/formResponse';
   const FORM_FIELD  = 'entry.1398448748';
+  const SHOPS       = ['10130'];   // Longview only — Tyler (12649) uses its own oil sticker system
   // ============================================
 
   const T = (e) => (e ? (e.innerText || e.textContent || '') : '').replace(/[ \t]+/g, ' ').trim();
   const num = (t) => parseFloat(String(t || '').replace(/[^\d.]/g, '')) || 0;
   const fmt = (n) => Math.round(n).toLocaleString('en-US');
-  const onRO = () => /\/repair-orders\/\d+/.test(location.pathname);
+  const onRO = () => SHOPS.includes(shopId()) && /\/repair-orders\/\d+/.test(location.pathname);
   const shopId = () => (location.pathname.match(/\/shop\/(\d+)/) || [])[1] || '';
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 

@@ -39,7 +39,7 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 | tekmetric-new-vehicle-announcer | Chime + Google US English voice when a vehicle is assigned; "Client waiting" if the chair is red | announcer PC |
 | tekmetric-sheet-announcer | Speaks messages typed in the Google Sheet: "Announce" tab = Longview, "Announce Tyler" = Tyler (picked from the shop in the URL) | announcer PC (not the TV PC) |
 | tekmetric-inspection-helper | History Checkover + Measurements on the Inspections tab (see rules below) | tech/advisor PCs |
-| tekmetric-oil-sticker | "🖨 Oil Sticker" sender; also adds Customer Concern "Next oil change due" | every PC |
+| tekmetric-oil-sticker | "🖨 Oil Sticker" sender; also adds Customer Concern "Next oil change due" (Longview only) | every PC |
 | tekmetric-sticker-printer | Prints the stickers on the DYMO at the TV PC (DYMO Connect web service, HTML backup) | TV PC only |
 | tekmetric-follow-up | "📞 Follow Up" call list from Reports → Declined Jobs (Marketable), shared "Called" notes | advisor PCs |
 | tekmetric-review-request | "⭐ Review" types a thank-you + Google review link into the RO Chat (advisor presses Send) | advisor PCs |
@@ -99,8 +99,8 @@ Tires: U.S. AutoForce (shop.usautoforce.com) and NTW (order.ntw.com). Parts via 
 - Inspection helper only fills the regular DVI template. The Diesel Vehicle Inspection and Used Vehicle Pre-Purchase
   Inspection templates aren't mapped yet. It also only uses the first inspection on the RO.
 - Follow Up, Tire Lookup and BG LPP were turned on for Tyler (`12649`) on 12/15; not yet tried on a real Tyler RO.
-- Oil Sticker button still shows at Tyler, but Tyler uses its own sticker system and nothing prints Tyler requests.
-  Ask whether to hide it at Tyler (it also adds the "Next oil change due" concern).
+- Oil Sticker button is hidden at Tyler (Longview only, `SHOPS = ['10130']`) since 12/15 — Tyler uses its own sticker system.
+  Turn it back on there only if the owner asks (it would also need a Tyler printer setup).
 - Not yet confirmed on a real RO: BG LPP with real approved BG jobs, the Customer Concern save with the PDF attached,
   and the oil sticker's "Next oil change due" concern.
 - BG diesel sheet in `bg/` may be BG's sample version. The gas one was replaced with the real one on 12/15. Ask the owner
