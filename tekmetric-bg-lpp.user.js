@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - BG LPP Delivery Sheet
 // @namespace    spraggins-auto-repair
-// @version      1.3
+// @version      1.4
 // @description  Adds a "🛡 BG LPP" button to every RO. It finds today's BG services on the RO, works out Plan 1 / Plan 2 from the first BG service in our Job History, fills in the BG "LPP Active Delivery Sheet" (gas or diesel) ready to print, and remembers the next-due mileage so a "BG LPP due" note shows the next time the vehicle is in.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @require      https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js
@@ -36,7 +36,7 @@
   if (window.top !== window) return;
 
   // ============== SETTINGS ==============
-  const SHOPS       = ['10130'];          // Longview only for now
+  const SHOPS       = ['10130', '12649'];          // Longview (SAR1) + Tyler (SAR2)
   const PDF_URL     = { gas: 'https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/bg/BG_LPP_Gas_Delivery_Sheet.pdf',
                         diesel: 'https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/bg/BG_LPP_Diesel_Delivery_Sheet.pdf' };
   const SHEET_ID    = '1lrxZhCwyhs8T3H_lBf3tv-sCReHQ46XvkksJ2EDfE0g';   // "Shop TV Board"

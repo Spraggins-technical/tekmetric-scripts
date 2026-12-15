@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Follow Up (declined work call list)
 // @namespace    spraggins-auto-repair
-// @version      1.1
+// @version      1.2
 // @description  Adds a "📞 Follow Up" button (off the RO screens). It reads Tekmetric's Declined Jobs report for a date range and turns it into a call list: one card per client/RO, biggest dollars first, with the phone number, the declined jobs, and a "Called" checkbox + note that every shop computer sees.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        GM_xmlhttpRequest
@@ -30,7 +30,7 @@
   if (window.top !== window) return;
 
   // ============== SETTINGS ==============
-  const SHOPS       = ['10130'];          // Longview only for now
+  const SHOPS       = ['10130', '12649'];          // Longview (SAR1) + Tyler (SAR2)
   const SHEET_ID    = '1lrxZhCwyhs8T3H_lBf3tv-sCReHQ46XvkksJ2EDfE0g';   // "Shop TV Board"
   const SHEET_TAB   = 'Sticker Requests'; // the Google Form's response tab (shared with the oil sticker)
   const FORM_URL    = 'https://docs.google.com/forms/d/e/1FAIpQLScnR3gxJSsISBJ7ozBFPh3cj0Hgui8XpSGWMU_ClPP_gq7t8g/formResponse';

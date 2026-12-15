@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - TV Mode (Job Board, Tech Board + Hours)
 // @namespace    spraggins-auto-repair
-// @version      3.15
+// @version      3.16
 // @description  Big, clean Job Board or Tech Board for a shop TV: hides menus, prices and phone numbers, auto-scrolls and auto-refreshes. Buttons bottom-left, or Alt+T.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        GM_xmlhttpRequest
@@ -53,7 +53,7 @@
   const VOICE_VOLUME    = 1;     // 0 to 1 (the TV's own volume still applies)
   const QUIET_BEFORE    = 7;     // no announcements before 7 AM ...
   const QUIET_AFTER     = 19;    // ... or after 7 PM (24-hour clock)
-  const SHOP_NAMES      = { '10130': 'SAR1 · Longview' }; // shop id -> name on the TV bar
+  const SHOP_NAMES      = { '10130': 'SAR1 · Longview', '12649': 'SAR2 · Tyler' }; // shop id -> name on the TV bar
   // ============================================
 
   const KEY = 'jms-tv-mode';

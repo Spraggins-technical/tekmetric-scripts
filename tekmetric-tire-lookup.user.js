@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Tire Lookup (U.S. AutoForce + NTW)
 // @namespace    spraggins-auto-repair
-// @version      1.3
+// @version      1.4
 // @description  Adds a "🛞 Tires" button to every RO. Type (or confirm) the tire size once, then one click copies it and opens U.S. AutoForce and/or NTW. The size is remembered for that vehicle, and it fills the size box on the tire site when it can.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @match        https://shop.usautoforce.com/*
@@ -29,7 +29,7 @@
   if (window.top !== window) return;
 
   // ============== SETTINGS ==============
-  const SHOPS = ['10130'];   // Longview only for now
+  const SHOPS = ['10130', '12649'];   // Longview (SAR1) + Tyler (SAR2)
   const SITES = { usaf: { name: 'U.S. AutoForce', url: 'https://shop.usautoforce.com/' }, ntw: { name: 'NTW', url: 'https://order.ntw.com/' } };
   // ======================================
 

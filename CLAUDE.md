@@ -11,7 +11,8 @@ keep answers short, and do the git work yourself.
 | `12649` | SAR2 | Tyler, TX |
 
 Every Tekmetric URL contains the shop id: `/admin/shop/<id>/...`. Scripts decide which shop they're on from the URL.
-Most new scripts are Longview-only for now (`SHOPS = ['10130']`); Review works at both.
+All scripts work at both shops (`SHOPS = ['10130', '12649']` where a script checks). Exceptions: the sticker printer
+only prints Longview's stickers and the label has the Longview address; the Google Sheet (TV notes, Announce tab) is shared by both shops.
 
 ## Golden rules
 1. **Never change anything on a real repair order while testing.** Read-only exploring is fine. If a test must type into
@@ -96,7 +97,10 @@ Tires: U.S. AutoForce (shop.usautoforce.com) and NTW (order.ntw.com). Parts via 
 ## Open items
 - Inspection helper only fills the regular DVI template. The Diesel Vehicle Inspection and Used Vehicle Pre-Purchase
   Inspection templates aren't mapped yet. It also only uses the first inspection on the RO.
-- Follow Up, Tire Lookup and BG LPP are Longview-only (`10130`). Turning them on for Tyler (`12649`) is still to do.
+- Follow Up, Tire Lookup and BG LPP were turned on for Tyler (`12649`) on 12/15; not yet tried on a real Tyler RO.
+- Tyler oil stickers: the Oil Sticker button works at Tyler, but nothing prints them (the printer only prints Longview's,
+  and the label has the Longview address/phone). Needs a Tyler DYMO PC, Tyler's address/phone, and a per-PC shop setting.
+- TV notes and the Announce tab are one shared sheet, so both shops see/hear the same messages. Ask if they should be split.
 - Not yet confirmed on a real RO: BG LPP with real approved BG jobs, the Customer Concern save with the PDF attached,
   and the oil sticker's "Next oil change due" concern.
 - BG diesel sheet in `bg/` may be BG's sample version. The gas one was replaced with the real one on 12/15. Ask the owner
