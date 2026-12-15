@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Ask for a Review
 // @namespace    spraggins-auto-repair
-// @version      1.2
+// @version      1.3
 // @description  Adds a "⭐ Review" button to every RO. It opens the RO's Chat and types a friendly thank-you text with the client's first name and our Google review link. Nothing is sent until the advisor reads it and presses Send.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -17,7 +17,7 @@
   - On an RO (best when the car is ready or just picked up), click "⭐ Review" (bottom-left; drag it by "⠿").
   - The Chat opens with the message typed in. Read it, change anything you like, then press Send in the Chat.
   - The button shows "⭐ Review ✓" on ROs you've already used it on (on this computer), so a client doesn't get asked twice.
-  - To change the wording, edit MESSAGE below ({first} = client's first name).
+  - To change the wording, edit MESSAGE below ({first} = client's first name, {link} = that shop's review link). Works at Longview (SAR1) and Tyler (SAR2).
 */
 
 (function () {
@@ -25,9 +25,13 @@
   if (window.top !== window) return;
 
   // ============== SETTINGS ==============
-  const SHOPS = ['10130'];   // Longview only for now
-  const REVIEW_LINK = 'https://g.page/r/CRC5CY81vgGyEAE/review';   // Google's short review link for Spraggins Auto Repair (Longview)
-  const MESSAGE = 'Hi {first}, thanks for choosing Spraggins Auto Repair! We\'d love a quick Google review: ' + REVIEW_LINK;
+  // Google's short review link for each shop (Tekmetric shop id → link)
+  const REVIEW_LINKS = {
+    '10130': 'https://g.page/r/CRC5CY81vgGyEAE/review',   // SAR1 — Longview
+    '12649': 'https://g.page/r/CToGf0mceUNvEAE/review',   // SAR2 — Tyler
+  };
+  const SHOPS = Object.keys(REVIEW_LINKS);
+  const MESSAGE = 'Hi {first}, thanks for choosing Spraggins Auto Repair! We\'d love a quick Google review: {link}';
   // ======================================
 
   const T = (e) => (e ? (e.innerText || e.textContent || '') : '').replace(/[ \t]+/g, ' ').trim();
@@ -69,7 +73,7 @@
     }
     if (!box) { toast("The Chat didn't open — click Chat yourself and try again.", true); return; }
     if (box.value.trim()) { toast('The chat box already has text in it — clear it first so nothing gets mixed together.', true); box.focus(); return; }
-    const msg = MESSAGE.replace(/\{first\}/g, firstName());
+    const msg = MESSAGE.replace(/\{first\}/g, firstName()).replace(/\{link\}/g, REVIEW_LINKS[shopId()]);
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, msg);
     box.dispatchEvent(new Event('input', { bubbles: true }));
     box.focus(); box.setSelectionRange(0, 0); box.scrollTop = 0;
