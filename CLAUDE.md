@@ -51,7 +51,8 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 ## Shared Google pieces
 - Sheet "Shop TV Board": `1lrxZhCwyhs8T3H_lBf3tv-sCReHQ46XvkksJ2EDfE0g`. Tabs in order:
   `Untitled` (TV notes — **must stay the first tab**, the TV reads the first sheet; columns Note, Show until, Color, Shop = Longview/Tyler/Both, blank = Both),
-  `Sticker Requests` (form responses), `Announce` (Longview announcements), `Announce Tyler` (Tyler announcements).
+  `Sticker Requests` (form responses — also holds the BG LPP records and Follow Up notes: **never delete rows here**),
+  `Announce` (Longview announcements), `Announce Tyler` (Tyler announcements).
   Read with `https://docs.google.com/spreadsheets/d/<id>/gviz/tq?tqx=out:csv&sheet=<tab name>`.
 - Google Form (writes to `Sticker Requests`): POST `https://docs.google.com/forms/d/e/1FAIpQLScnR3gxJSsISBJ7ozBFPh3cj0Hgui8XpSGWMU_ClPP_gq7t8g/formResponse`,
   field `entry.1398448748` = a JSON string. Payload types:
@@ -109,3 +110,6 @@ Tires: U.S. AutoForce (shop.usautoforce.com) and NTW (order.ntw.com). Parts via 
 - How to test: use Claude in Chrome on a real Tekmetric page and load the script from the GitHub API (raw) with stubs
   for the `GM_` functions. Never click Save/Send/Authorize on an RO. Cancel any dialog you open.
 - Inspection helper used to be edited in a separate chat. From now on all edits happen here. Always pull before editing.
+- BG LPP records and Follow Up notes live in the `Sticker Requests` tab with the oil sticker requests. The tab never shrinks,
+  and the sticker printer downloads all of it every 8 s. Plan: move BG LPP records to their own tab (keep reading the old rows).
+- Hours tally is saved per shop (`jms-tv-hours-cache3-<shop id>`) since 12/15; Tech Board Hours and TV Mode share it.
