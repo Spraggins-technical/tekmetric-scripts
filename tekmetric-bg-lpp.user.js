@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - BG LPP Delivery Sheet
 // @namespace    spraggins-auto-repair
-// @version      1.1
+// @version      1.2
 // @description  Adds a "🛡 BG LPP" button to every RO. It finds today's BG services on the RO, works out Plan 1 / Plan 2 from the first BG service in our Job History, fills in the BG "LPP Active Delivery Sheet" (gas or diesel) ready to print, and remembers the next-due mileage so a "BG LPP due" note shows the next time the vehicle is in.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @require      https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js
@@ -26,6 +26,9 @@
     The filled BG sheet opens in a new tab — print it from there (Ctrl+P) and give it to the client.
   - The services + next-due miles are saved to the "Shop TV Board" Google Sheet. Next time this vehicle (same VIN)
     has an RO open, a "🛡 BG LPP" note shows what's coming due.
+  - With "Save the sheet to Technician Concerns" ticked (default), it also adds a Technician Concern on the RO
+    (Checked & Okay) named "BG Lifetime Protection coverage", lists the services/plans/next due in the finding,
+    and attaches the filled PDF as its media. If that concern is already on the RO it isn't added twice.
   - Next due: fuel services +15,000, other maintenance services +30,000, engine services +5,000 gas / +7,500 diesel.
 */
 
@@ -276,6 +279,64 @@
     return new Blob([await doc.save()], { type: 'application/pdf' });
   }
 
+  // ---------- add a Technician Concern on the RO's Estimate (rating + task + finding + optional files) ----------
+  // Same steps as clicking "Add Concern" under Technician Concerns by hand. Returns { ok, msg }.
+  async function addTechConcern({ task, finding, rating = 'Checked & Okay', files = [], skipIfExists = true }) {
+    const T2 = (e) => (e ? (e.innerText || e.textContent || '') : '').replace(/\s+/g, ' ').trim();
+    const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+    const until = async (fn, ms = 10000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch {} await nap(200); } return null; };
+    const setVal = (el, val) => {
+      const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, val);
+      el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const tabs = [...document.querySelectorAll('[role=tab]')];
+    const was = tabs.find((t) => t.getAttribute('aria-selected') === 'true');
+    const est = tabs.find((t) => T2(t).split(' ')[0] === 'Estimate');
+    if (est && est !== was) est.click();
+    const vi = await until(() => document.querySelector('[data-testid="vehicle-issues-tab"]'), 10000);
+    if (vi && !document.querySelector('[data-testid="add-technician-concern"]')) vi.click();
+    const add = await until(() => document.querySelector('[data-testid="add-technician-concern"]'), 8000);
+    const back = () => { if (was && was !== est) was.click(); };
+    if (!add) { back(); return { ok: false, msg: "couldn't add a Technician Concern (is the RO posted / locked?)" }; }
+    if (skipIfExists) {
+      let sec = add; for (let i = 0; i < 6 && sec && !/Technician Concerns/.test(T2(sec)); i++) sec = sec.parentElement;
+      if (sec && T2(sec).toLowerCase().includes(task.toLowerCase())) { back(); return { ok: true, msg: 'already on the RO', existed: true }; }
+    }
+    add.click();
+    const dlg = await until(() => { const d = [...document.querySelectorAll('[role=dialog]')].find((x) => x.querySelector('textarea[name=inspectionTask]')); return d; }, 8000);
+    if (!dlg) { back(); return { ok: false, msg: "the Technician Concern box didn't open" }; }
+    // rating
+    const cb = dlg.querySelector('[role=combobox]');
+    if (cb) {
+      cb.click();
+      const opt = await until(() => [...document.querySelectorAll('[role=option]')].find((o) => T2(o) === rating), 4000);
+      if (opt) opt.click(); else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await nap(300);
+    }
+    setVal(dlg.querySelector('textarea[name=inspectionTask]'), task);
+    if (finding) setVal(dlg.querySelector('textarea[name=finding]'), finding);
+    // media
+    if (files.length) {
+      const inp = dlg.querySelector('input[type=file]');
+      if (inp) {
+        const dt = new DataTransfer(); files.forEach((f) => dt.items.add(f));
+        inp.files = dt.files;
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+        // each attached file shows as an 80x80 tile under the drop box
+        await until(() => dlg.querySelectorAll('.h-20.w-20').length >= files.length, 15000);
+        await nap(1500);
+      }
+    }
+    const save = [...dlg.querySelectorAll('button')].find((b) => T2(b) === 'Save');
+    await until(() => save && !save.disabled, 30000);   // waits for the upload to finish
+    if (!save || save.disabled) { return { ok: false, msg: 'Save never became clickable — finish it by hand in the open box' }; }
+    save.click();
+    const closed = await until(() => !dlg.isConnected || !dlg.offsetParent, 30000);
+    back();
+    return closed ? { ok: true, msg: 'added to Technician Concerns' } : { ok: false, msg: 'the box is still open — check it and click Save' };
+  }
+
   // ================= UI =================
   const css = document.createElement('style');
   css.textContent = `
@@ -399,6 +460,7 @@
             <td><input type="text" class="nx" value="${v.odo ? fmt(nextDue(k, v.odo, { diesel: kd === 'diesel' })) : ''}"></td><td class="why">${esc(why)}</td></tr>`;
         }).join('')}</table>
         <div class="note">Plan comes from the first BG service in each coverage (our Job History${Object.keys(saved).length ? ' + saved sheets' : ''}). "Not eligible" lines are ticked on the sheet with no coverage box. Change anything before printing.</div>
+        <label style="display:block;margin-top:8px;font-size:13px"><input type="checkbox" class="savecon" checked> Save the sheet to Technician Concerns (as media)</label>
         <button class="make">🖨 Make the sheet</button><div class="msg"></div>`;
       bd.querySelectorAll('input[name=jlpp-k]').forEach((r) => { r.onchange = () => draw(r.value); });
       bd.querySelectorAll('tr[data-k] .c').forEach((c) => { c.onchange = () => c.closest('tr').classList.toggle('on', c.checked); });
@@ -421,7 +483,18 @@
           rows.forEach((x) => { const g = svc(x.k).grp; const f = firsts[g]; if (f && f.miles) firstSave[g] = { date: (f.date || new Date()).toISOString().slice(0, 10), miles: f.miles }; });
           const r = await saveRecord({ type: 'lpp', shop: shopId(), vin: v.vin, ro: v.ro, client: head.client, date: new Date().toISOString().slice(0, 10), odo: num(head.odo),
             first: firstSave, svcs: rows.map((x) => ({ k: x.k, plan: x.plan, next: num(x.next) })), ts: Date.now() });
-          msg.innerHTML = `✔ Sheet opened in a new tab — print it with Ctrl+P.${r && r.status < 400 ? ' Next-due miles saved for next visit.' : ' (Couldn\'t reach Google to save the next-due miles — saved on this computer only.)'}`;
+          const done = `✔ Sheet opened in a new tab — print it with Ctrl+P.${r && r.status < 400 ? ' Next-due miles saved for next visit.' : ' (Couldn\'t reach Google to save the next-due miles — saved on this computer only.)'}`;
+          msg.innerHTML = done;
+          if (bd.querySelector('.savecon').checked) {
+            msg.innerHTML = done + '<br>Saving the sheet to Technician Concerns…';
+            const plan = (x) => (x.plan === '1' || x.plan === '2' ? `Plan ${x.plan}` : x.plan === 'none' ? 'not eligible' : 'plan not set');
+            const finding = `BG Lifetime Protection Plan services performed ${head.date} at ${head.odo} miles: ` +
+              rows.map((x) => `${svc(x.k).label} (${plan(x)}${x.next ? `, next due by ${x.next} mi` : ''})`).join('; ') +
+              '. Return for each service by the mileage shown (500 mile grace) to keep coverage.';
+            const fname = `BG LPP - ${head.client.replace(/[^\w .-]/g, '')} - ${head.date.replace(/\//g, '-')}.pdf`;
+            const res = await addTechConcern({ task: 'BG Lifetime Protection coverage', finding, files: [new File([blob], fname, { type: 'application/pdf' })] });
+            msg.innerHTML = done + `<br>${res.ok ? '✔' : '⚠'} Technician Concern: ${esc(res.msg)}.`;
+          }
         } catch (e) {
           if (win) win.close();
           msg.textContent = '⚠ ' + e.message;
