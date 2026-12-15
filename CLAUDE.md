@@ -92,3 +92,16 @@ Most new scripts are Longview-only for now (`SHOPS = ['10130']`); Review works a
 
 ## Vendors
 Tires: U.S. AutoForce (shop.usautoforce.com) and NTW (order.ntw.com). Parts via PartsTech. Brakes DFC. Batteries O'Reilly Super Start only.
+
+## Open items
+- Inspection helper only fills the regular DVI template. The Diesel Vehicle Inspection and Used Vehicle Pre-Purchase
+  Inspection templates aren't mapped yet. It also only uses the first inspection on the RO.
+- Follow Up, Tire Lookup and BG LPP are Longview-only (`10130`). Turning them on for Tyler (`12649`) is still to do.
+- Not yet confirmed on a real RO: BG LPP with real approved BG jobs, the Customer Concern save with the PDF attached,
+  and the oil sticker's "Next oil change due" concern.
+- BG diesel sheet in `bg/` may be BG's sample version. The gas one was replaced with the real one on 12/15. Ask the owner
+  for the real diesel sheet.
+- Tire Lookup copies flotation sizes as `35125020`. Confirm the format U.S. AutoForce and NTW want in their search boxes.
+- How to test: use Claude in Chrome on a real Tekmetric page and load the script from the GitHub API (raw) with stubs
+  for the `GM_` functions. Never click Save/Send/Authorize on an RO. Cancel any dialog you open.
+- Inspection helper used to be edited in a separate chat. From now on all edits happen here. Always pull before editing.
