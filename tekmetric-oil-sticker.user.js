@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Oil Sticker (send to sticker printer)
 // @namespace    spraggins-auto-repair
-// @version      1.1
+// @version      1.2
 // @description  Adds a "🖨 Oil Sticker" button to every RO. It fills in the next oil change date (+6 months) and mileage (+5,000, or +7,500 for diesels) and sends the sticker to the DYMO printer on the shop TV computer.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        GM_xmlhttpRequest
@@ -18,8 +18,8 @@
   - Open an RO. Click "🖨 Oil Sticker" (bottom-left; drag it by "⠿" to move it, double-click "⠿" to put it back).
   - Check the date and mileage (you can change them), then click "Send to sticker printer".
   - The sticker prints on the DYMO at the shop TV computer within about 10 seconds.
-  - With "Add a note to Technician Concerns" ticked (default), it also adds a Technician Concern on the RO's
-    Estimate (Checked & Okay): "Next oil change due" — "Next oil change due 06/2027 or at 113,524 miles,
+  - With "Add a note to Customer Concerns" ticked (default), it also adds a Customer Concern on the RO's
+    Estimate: "Next oil change due" — "Next oil change due 06/2027 or at 113,524 miles,
     whichever comes first." If that concern is already on the RO it isn't added twice.
   - Mileage comes from the RO's "In" odometer. Diesel engines get +7,500; everything else +5,000.
   - How it travels: the request goes through the "Sticker Requests" Google Form (Shop TV Board sheet).
@@ -57,15 +57,14 @@
     return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getFullYear()).slice(-2)}`;
   }
 
-  // ---------- add a Technician Concern on the RO's Estimate (rating + task + finding + optional files) ----------
-  // Same steps as clicking "Add Concern" under Technician Concerns by hand. Returns { ok, msg }.
-  async function addTechConcern({ task, finding, rating = 'Checked & Okay', files = [], skipIfExists = true }) {
+  // ---------- add a Customer Concern on the RO's Estimate (concern + finding + optional files) ----------
+  // Same steps as clicking "Add Concern" under Customer Concerns by hand. Returns { ok, msg }.
+  async function addConcern({ concern, finding, files = [], skipIfExists = true }) {
     const T2 = (e) => (e ? (e.innerText || e.textContent || '') : '').replace(/\s+/g, ' ').trim();
     const nap = (ms) => new Promise((r) => setTimeout(r, ms));
     const until = async (fn, ms = 10000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch {} await nap(200); } return null; };
     const setVal = (el, val) => {
-      const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-      Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, val);
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, val);
       el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
     };
     const tabs = [...document.querySelectorAll('[role=tab]')];
@@ -73,28 +72,20 @@
     const est = tabs.find((t) => T2(t).split(' ')[0] === 'Estimate');
     if (est && est !== was) est.click();
     const vi = await until(() => document.querySelector('[data-testid="vehicle-issues-tab"]'), 10000);
-    if (vi && !document.querySelector('[data-testid="add-technician-concern"]')) vi.click();
-    const add = await until(() => document.querySelector('[data-testid="add-technician-concern"]'), 8000);
+    if (vi && !document.querySelector('[data-testid="add-customer-concern"]')) vi.click();
+    const add = await until(() => document.querySelector('[data-testid="add-customer-concern"]'), 8000);
     const back = () => { if (was && was !== est) was.click(); };
-    if (!add) { back(); return { ok: false, msg: "couldn't add a Technician Concern (is the RO posted / locked?)" }; }
+    if (!add) { back(); return { ok: false, msg: "couldn't add a Customer Concern (is the RO posted / locked?)" }; }
     if (skipIfExists) {
-      let sec = add; for (let i = 0; i < 6 && sec && !/Technician Concerns/.test(T2(sec)); i++) sec = sec.parentElement;
-      if (sec && T2(sec).toLowerCase().includes(task.toLowerCase())) { back(); return { ok: true, msg: 'already on the RO', existed: true }; }
+      let sec = add; for (let i = 0; i < 6 && sec && !/Customer Concerns/.test(T2(sec)); i++) sec = sec.parentElement;
+      if (sec && T2(sec).toLowerCase().includes(concern.toLowerCase())) { back(); return { ok: true, msg: 'already on the RO', existed: true }; }
     }
     add.click();
-    const dlg = await until(() => { const d = [...document.querySelectorAll('[role=dialog]')].find((x) => x.querySelector('textarea[name=inspectionTask]')); return d; }, 8000);
-    if (!dlg) { back(); return { ok: false, msg: "the Technician Concern box didn't open" }; }
-    // rating
-    const cb = dlg.querySelector('[role=combobox]');
-    if (cb) {
-      cb.click();
-      const opt = await until(() => [...document.querySelectorAll('[role=option]')].find((o) => T2(o) === rating), 4000);
-      if (opt) opt.click(); else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      await nap(300);
-    }
-    setVal(dlg.querySelector('textarea[name=inspectionTask]'), task);
-    if (finding) setVal(dlg.querySelector('textarea[name=finding]'), finding);
-    // media
+    const dlg = await until(() => [...document.querySelectorAll('[role=dialog]')].find((x) => x.querySelector('textarea[name=concern]')), 8000);
+    if (!dlg) { back(); return { ok: false, msg: "the Customer Concern box didn't open" }; }
+    setVal(dlg.querySelector('textarea[name=concern]'), concern);
+    const fb = dlg.querySelector('textarea[name=techComment]');
+    if (finding && fb) setVal(fb, finding);
     if (files.length) {
       const inp = dlg.querySelector('input[type=file]');
       if (inp) {
@@ -112,7 +103,7 @@
     save.click();
     const closed = await until(() => !dlg.isConnected || !dlg.offsetParent, 30000);
     back();
-    return closed ? { ok: true, msg: 'added to Technician Concerns' } : { ok: false, msg: 'the box is still open — check it and click Save' };
+    return closed ? { ok: true, msg: 'added to Customer Concerns' } : { ok: false, msg: 'the box is still open — check it and click Save' };
   }
 
   // ---------- UI ----------
@@ -176,7 +167,7 @@
       <label>Current mileage${v.odo ? ' (from the RO)' : ' — type it in'}</label><input class="odo" value="${v.odo ? fmt(v.odo) : ''}" inputmode="numeric">
       <div class="row"><div><label>Date on sticker</label><input class="date" value="${nextDate()}"></div>
         <div><label>Mileage on sticker</label><input class="miles" value=""></div></div>
-      <label style="color:#1e2a30;font-size:13px;margin-top:10px"><input type="checkbox" class="note" checked style="width:auto"> Add a note to Technician Concerns</label>
+      <label style="color:#1e2a30;font-size:13px;margin-top:10px"><input type="checkbox" class="note" checked style="width:auto"> Add a note to Customer Concerns</label>
       <button class="send">Send to sticker printer</button>
       <div class="msg"></div>`;
     document.body.appendChild(p);
@@ -202,11 +193,11 @@
             const sent = `✔ Sent — the sticker (${esc(date)} · ${esc(payload.miles)}) prints at the TV computer in a few seconds.`;
             $('.msg').innerHTML = sent;
             if (!$('.note').checked) { setTimeout(() => p.remove(), 6000); return; }
-            $('.msg').innerHTML = sent + '<br>Adding the note to Technician Concerns…';
+            $('.msg').innerHTML = sent + '<br>Adding the note to Customer Concerns…';
             const [mm, yy] = date.split('/');
-            addTechConcern({ task: 'Next oil change due', finding: `Next oil change due ${mm.padStart(2, '0')}/20${yy} or at ${payload.miles} miles, whichever comes first.` })
-              .then((res) => { $('.msg').innerHTML = sent + `<br>${res.ok ? '✔' : '⚠'} Technician Concern: ${esc(res.msg)}.`; if (res.ok) setTimeout(() => p.remove(), 6000); })
-              .catch((e) => { $('.msg').innerHTML = sent + `<br>⚠ Couldn't add the Technician Concern: ${esc(e.message)}`; });
+            addConcern({ concern: 'Next oil change due', finding: `Next oil change due ${mm.padStart(2, '0')}/20${yy} or at ${payload.miles} miles, whichever comes first.` })
+              .then((res) => { $('.msg').innerHTML = sent + `<br>${res.ok ? '✔' : '⚠'} Customer Concern: ${esc(res.msg)}.`; if (res.ok) setTimeout(() => p.remove(), 6000); })
+              .catch((e) => { $('.msg').innerHTML = sent + `<br>⚠ Couldn't add the Customer Concern: ${esc(e.message)}`; });
           }
           else { $('.msg').textContent = `⚠ Didn't go through (error ${r.status}). Try again.`; $('.send').disabled = false; }
         },

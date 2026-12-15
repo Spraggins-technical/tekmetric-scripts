@@ -34,7 +34,6 @@ Once a script is installed from a link below, it **updates itself** from here (T
 
 Notes
 - BG LPP Sheet uses the blank BG sheets in the `bg` folder of this repository — don't rename or delete them.
-- Tire Lookup opens two tabs with "Both": if Chrome blocks the second one, click the blocked-pop-up icon in the address bar → **Always allow** for shop.tekmetric.com.
 - The announcers need one click on the Tekmetric page after it opens (Chrome blocks sound until then), unless Chrome is started with `--autoplay-policy=no-user-gesture-required`.
 - Don't put the New Vehicle Announcer on the TV computer — TV Mode already announces.
 - Sticker Printer: keep a Tekmetric page open on the DYMO computer (TV mode is fine). Test it from the Tampermonkey icon → "Print a test sticker".

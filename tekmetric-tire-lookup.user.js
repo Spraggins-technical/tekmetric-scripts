@@ -1,12 +1,12 @@
 // ==UserScript==
 // @name         Tekmetric - Tire Lookup (U.S. AutoForce + NTW)
 // @namespace    spraggins-auto-repair
-// @version      1.1
+// @version      1.2
 // @description  Adds a "🛞 Tires" button to every RO. Type (or confirm) the tire size once, then one click copies it and opens U.S. AutoForce and/or NTW. The size is remembered for that vehicle, and it fills the size box on the tire site when it can.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @match        https://shop.usautoforce.com/*
 // @match        https://order.ntw.com/*
-// @grant        none
+// @grant        GM_openInTab
 // @run-at       document-idle
 // @updateURL    https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-tire-lookup.user.js
 // @downloadURL  https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-tire-lookup.user.js
@@ -134,7 +134,8 @@
         const v = vin(); if (v) { const m = mem(); m[v] = pretty(z); try { localStorage.setItem(MEM, JSON.stringify(m)); } catch {} }
         try { navigator.clipboard.writeText(compact(z)); } catch {}
         const which = btn.dataset.s === 'both' ? ['usaf', 'ntw'] : [btn.dataset.s];
-        which.forEach((k) => window.open(SITES[k].url + '#jtire=' + encodeURIComponent(pretty(z)), '_blank'));
+        // Tampermonkey's own tab opener — Chrome's pop-up blocker only lets a page open ONE tab per click
+        which.forEach((k) => GM_openInTab(SITES[k].url + '#jtire=' + encodeURIComponent(pretty(z)), { active: k === which[0], insert: true, setParent: true }));
         $('.src').textContent = `✔ ${compact(z)} copied — paste with Ctrl+V if the site doesn't fill it in.`;
       };
     });
