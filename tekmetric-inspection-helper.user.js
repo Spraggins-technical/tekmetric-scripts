@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Inspection Helper (History Checkover + Quick Measurements)
 // @namespace    spraggins-auto-repair
-// @version      2.12
+// @version      2.13
 // @description  On an RO's Inspections tab: "History Checkover" reads Carfax, the shop's Job History and Tekmetric's maintenance schedule and drafts client-friendly findings; "Measurements" turns tire tread, brake pad and spark plug gap readings into a rating + finding.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -300,10 +300,10 @@
   function diffWords(v) {
     const t = driveType(v);
     if (t === 'fourwd') return { name: 'front and rear differential and transfer case fluid service', act: 'servicing the front and rear differential and transfer case fluids',
-      rec: 'a BG driveline service on the front and rear differentials and the transfer case', why: 'protect the gears, bearings and chain in the four-wheel-drive system' };
+      rec: 'a BG driveline service on the front and rear differentials and the transfer case', drain: 'a drain and fill of the front and rear differential and transfer case fluids', why: 'protect the gears, bearings and chain in the four-wheel-drive system' };
     if (t === 'awd') return { name: 'differential and transfer case fluid service', act: 'servicing the differential and transfer case fluids',
-      rec: 'a BG driveline service on the differentials and the transfer case', why: 'protect the gears and bearings in the all-wheel-drive system' };
-    return { name: 'differential fluid service', act: 'servicing the differential fluid', rec: 'a BG differential fluid service', why: 'protect the gears and bearings in the differential' };
+      rec: 'a BG driveline service on the differentials and the transfer case', drain: 'a drain and fill of the differential and transfer case fluids', why: 'protect the gears and bearings in the all-wheel-drive system' };
+    return { name: 'differential fluid service', act: 'servicing the differential fluid', rec: 'a BG differential fluid service', drain: 'a drain and fill of the differential fluid', why: 'protect the gears and bearings in the differential' };
   }
   const svcName = (key, v) => key === 'diff' ? diffWords(v).name : SERVICES[key].name;
 
@@ -382,17 +382,22 @@
   function recommendText(key, v) {
     if (key === 'cabinAir') return 'replacing the cabin air filter and treating the A/C and heating system with BG Frigi-Fresh';
     if (key === 'brakeFluid') return DOT4_MAKES.test(v.make + ' ' + v.model) ? 'a BG DOT4 brake fluid flush' : 'a brake fluid flush';
-    if (key === 'trans') return v.odo > TRANS_NO_FLUSH_MI && !v.transHistory ? 'a transmission fluid drain-and-fill (not a full flush)' : 'a BG transmission fluid service';
+    if (key === 'trans') return v.odo > TRANS_NO_FLUSH_MI && !v.transHistory ? 'a transmission fluid drain-and-fill (not a full flush)' : ((v.opts || {}).trans ? 'a BG transmission fluid flush' : 'a BG transmission fluid service');
     if (key === 'coolant') return 'a BG cooling system service';
     if (key === 'oil') return 'an oil change';
     if (key === 'rotation') return 'a tire rotation';
     if (key === 'engineAir') return 'replacing the engine air filter';
     if (key === 'fuelFilter') return 'replacing the fuel filter';
     if (key === 'plugs') return 'replacing the spark plugs';
-    if (key === 'diff') return diffWords(v).rec;
+    if (key === 'diff') return (v.opts || {}).diff === 'drain' ? diffWords(v).drain : diffWords(v).rec;
     if (key === 'timing') return 'replacing the timing belt';
     if (key === 'psFluid') return 'a BG power steering fluid service';
-    if (key === 'fuelInd') return 'a BG fuel and air induction service';
+    if (key === 'fuelInd') {
+      const ind = (v.opts || {}).ind;
+      if (ind === 'gdi') return 'a BG fuel and air induction service (cleaning from the throttle body back, cleaning the fuel injectors directly from the fuel rail, and adding BG 44K to the fuel tank)';
+      if (ind === 'port') return 'a BG fuel and air induction service (cleaning from the throttle body back and adding BG 44K to the fuel tank)';
+      return 'a BG fuel and air induction service';
+    }
     if (key === 'hvFilter') return 'cleaning the hybrid battery intake filter';
     if (key === 'ccv') return 'replacing the crankcase breather filter';
     return 'this service';
@@ -560,7 +565,12 @@
     const on = new Set(lpp || []);
     const sysOf = (k) => Object.keys(BG_LPP).find((sys) => BG_LPP[sys].key === k);
     const J = (k) => {
-      const r = judge(k, v, carfax, jobs, sched);
+      let r = judge(k, v, carfax, jobs, sched);
+      const o = v.opts || {};
+      if (r && r.status === 'due' && k === 'trans' && o.trans === 'nodip')
+        r = { ...r, text: r.text + ' This transmission has no dipstick, so the fluid level has to be set at a specific temperature through the fill plug after the service.' };
+      if (r && r.status === 'due' && k === 'fuelInd' && o.ind === 'gdi')
+        r = { ...r, text: r.text + ' This engine is direct-injected, which makes it especially prone to carbon buildup on the intake valves.' };
       const sys = sysOf(k);
       if (!r || !sys || !on.has(sys)) return r;
       const L = lppLine(sys, v, jobs, carfax);
@@ -893,6 +903,8 @@
     #jih-panel .grid input { width: 100%; box-sizing: border-box; padding: 7px; border: 1px solid #cfd8dc; border-radius: 6px; font: 600 15px Inter, Roboto, sans-serif; text-align: center; }
     #jih-panel .grid .h { font-size: 12px; color: #607d8b; text-align: center; font-weight: 700; }
     #jih-panel h4 { margin: 10px 0 2px; font-size: 14px; }
+    #jih-panel .opts { border: 1px solid #bbdefb; background: #e3f2fd; border-radius: 8px; padding: 6px 10px; margin-bottom: 10px; font-size: 13px; }
+    #jih-panel .opts label { margin-left: 8px; white-space: nowrap; }
     #jih-panel .lpp { border: 1px solid #c8e6c9; background: #f1f8e9; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }
     #jih-panel .lpp .sys { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 4px; font-size: 13px; }
     #jih-panel .lpp .found { font-size: 11px; color: #2e7d32; font-weight: 700; }
@@ -1003,7 +1015,16 @@
       st.lppSys = st.lppFound.filter((k) => (firstBg(k, st.jobs, cfRows, v) || {}).plan !== 'none');
       st.lppOn = st.lppSys.length > 0;
     }
+    st.opts = st.opts || { diff: '', trans: '', ind: '' };
+    v.opts = st.opts;
     const drafts = buildDrafts(v, cfRows, st.jobs, st.sched, st.lppOn ? st.lppSys : []);
+    const has = (re) => drafts.some((d) => re.test(d.text));
+    const optBox = (grp, val, label) => `<label><input type="checkbox" data-opt="${grp}" value="${val}" ${st.opts[grp] === val ? 'checked' : ''}> ${label}</label>`;
+    const optsHtml = [
+      has(/differential/i) ? `<div><b>Differentials:</b> ${optBox('diff', 'full', 'Full BG service')} ${optBox('diff', 'drain', 'Drain and fill')}</div>` : '',
+      has(/Transmission fluid|transmission fluid/) ? `<div><b>Transmission flush:</b> ${optBox('trans', 'dip', 'Dipstick')} ${optBox('trans', 'nodip', 'No dipstick')}</div>` : '',
+      !/diesel/i.test(v.engine || '') && drafts.some((d) => d.item === 'Throttle Body/Induction System') ? `<div><b>Upper induction:</b> ${optBox('ind', 'gdi', 'GDI (direct injection)')} ${optBox('ind', 'port', 'Port injection')}</div>` : '',
+    ].filter(Boolean).join('');
     if (!st.recalls) st.recalls = parseRecalls(st.cf.all || st.cf.rows).map((rc) => ({ ...rc, onRO: recallOnRO(rc) }));
     const recallHtml = `<h5>🔔 Open recalls (from Carfax)</h5>` + (st.recalls.length ? st.recalls.map((rc, i) => {
       const dr = recallDraft(rc, v);
@@ -1032,6 +1053,7 @@
           return `<div class="src">A first BG service today at ${v.odo ? fmt(v.odo) + ' miles' : 'this mileage'} would start: <b>${esc(t.label)}</b>${derOk ? ' — unless it starts with a BG Dynamic Engine Restoration (engine & fuel coverage, Plan 2)' : ''}.
             Plan 1 = first service by ${fmt(LPP_PLAN1_MAX)} mi · Plan 2 = ${fmt(LPP_PLAN1_MAX + 1)}–${fmt(LPP_PLAN2_MAX)} mi · up to ${fmt(LPP_DER_MAX)} mi only with a Dynamic Engine Restoration (gas). We only see BG services done at our shop.</div>`; })()}
         <div class="src">Systems with a BG service in our Job History are ticked automatically. Untick any that aren't covered.</div>` : (st.lppFound.length ? (st.lppSys.length ? '' : '<div class="src">BG services found in our Job History, but the first ones were past the plan cutoffs, so this vehicle isn\'t eligible. Tick the box to see the details.</div>') : '<div class="src">No BG services found in our Job History.</div>')}</div>
+      ${optsHtml ? `<div class="opts">${optsHtml}<div class="src">Tick one in each row to change the wording below. Leave a row blank for the standard wording.</div></div>` : ''}
       ${recallHtml}
       ${drafts.map((d, i) => {
         const found = currentFinding(d.item);
@@ -1047,6 +1069,8 @@
     body.querySelectorAll('.d input[type=checkbox]').forEach((cb) => { cb.onchange = () => cb.closest('.d').classList.toggle('on', cb.checked); });
     body.querySelectorAll('.rc input[type=checkbox]').forEach((cb) => { cb.onchange = () => cb.closest('.rc').classList.toggle('on', cb.checked); });
     body.querySelector('.lpp-on').onchange = (e) => { st.lppOn = e.target.checked; drawDrafts(p, st); };
+    body.querySelectorAll('.opts [data-opt]').forEach((cb) => { cb.onchange = () => {   // one choice per row; unticking goes back to the standard wording
+      st.opts[cb.dataset.opt] = cb.checked ? cb.value : ''; drawDrafts(p, st); }; });
     body.querySelectorAll('.lpp [data-sys]').forEach((cb) => { cb.onchange = () => {
       st.lppSys = [...body.querySelectorAll('.lpp [data-sys]')].filter((x) => x.checked).map((x) => x.dataset.sys); drawDrafts(p, st); }; });
     const odoIn = body.querySelector('.odo input');
@@ -1224,5 +1248,5 @@
   }
 
   // exposed for testing in the console (read-only helpers)
-  window.__jih = { parseRecalls, recallDraft, isScriptText, vehicleInfo, readCarfax, readJobHistory, readSchedule, buildDrafts, judgeTires, judgePads, judgePlugs, intervalFromSchedule, findRow, driveType, findRollback, trustedRows };
+  window.__jih = { parseRecalls, recallDraft, isScriptText, vehicleInfo, readCarfax, readJobHistory, readSchedule, buildDrafts, judgeTires, judgePads, judgePlugs, intervalFromSchedule, findRow, driveType, findRollback, trustedRows, drawDrafts, panel };
 })();
