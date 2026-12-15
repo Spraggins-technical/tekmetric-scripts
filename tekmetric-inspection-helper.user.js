@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Inspection Helper (History Checkover + Quick Measurements)
 // @namespace    spraggins-auto-repair
-// @version      2.8
+// @version      2.9
 // @description  On an RO's Inspections tab: "History Checkover" reads Carfax, the shop's Job History and Tekmetric's maintenance schedule and drafts client-friendly findings; "Measurements" turns tire tread, brake pad and spark plug gap readings into a rating + finding.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -103,6 +103,7 @@
     plugs:      { mi: 100000 },
     fuelInd:    { mi: FUEL_IND_MI },
     diff:       { mi: DIFF_MIN_MI },
+    fuelFilter: { mi: 15000 },          // used for diesels when the schedule doesn't list it
   };
   // Lifetime BG Protection Plan — BG's required service intervals (bgprod.com/lpp). Edit if BG changes them.
   //   job = how the shop's BG job reads in Job History (it must also contain "BG")
@@ -240,17 +241,30 @@
     const tb = [...dlg.querySelectorAll('button,[role=tab]')].find((b) => /^TEKMETRIC$/i.test(T(b)));
     if (tb) tb.click();
     const tbl = await waitFor(() => [...dlg.querySelectorAll('table')].find((t) => /(Every|1st)\s[\d,]+ miles/.test(T(t))), 10000);
-    const out = [];
-    if (tbl) {
-      for (const tr of [...tbl.querySelectorAll(':scope > tbody > tr')]) {       // expand each interval (view only)
-        if (/miles|months/.test(T(tr)) && !/LABOR/.test(T(tr))) { (tr.querySelector('button') || tr.firstElementChild || tr).click(); await sleep(150); }
-      }
-      await sleep(1500);
+    const out = [], seen = new Set();
+    // Read whatever intervals are open right now. Each heading toggles open/closed and some start open,
+    // so we read after every click and keep everything seen along the way.
+    const collect = () => {
       let cur = '';
       for (const tr of tbl.querySelectorAll('tr')) {
         const c = [...tr.children].map(T);
         if (/^(Every|1st|At)[^|]*(miles|months)( \(Severe\))?$/i.test(c[0]) && c.length <= 2) { cur = c[0]; continue; }
-        if (c.length >= 3 && /^(R&R|Replace|Drain|Flush|Rotate|Adjust|Clean)/i.test(c[1] || '') && cur) out.push({ interval: cur, service: c[0] });
+        if (c.length >= 3 && /^(R&R|Replace|Drain|Flush|Rotate|Adjust|Clean)/i.test(c[1] || '') && cur) {
+          const k = cur + '|' + c[0];
+          if (!seen.has(k)) { seen.add(k); out.push({ interval: cur, service: c[0] }); }
+        }
+      }
+    };
+    if (tbl) {
+      collect();
+      const heads = () => [...dlg.querySelectorAll('*')].filter((e) => e.children.length === 0 && /^(Every|1st|At)\s[\d,]+\s(miles|months)( \(Severe\))?$/i.test(T(e)));
+      const names = heads().map(T);
+      for (let pass = 0; pass < 2; pass++) {          // two passes: anything closed by the first click opens on the second
+        for (const name of names) {
+          const h = heads().find((e) => T(e) === name);
+          if (!h) continue;
+          h.click(); await sleep(450); collect();
+        }
       }
     }
     closeDialog(dlg);
@@ -261,7 +275,7 @@
   // ================= SERVICES =================
   // carfax/job = what counts as "done" in Carfax wording / shop job names; sched = matching line in Tekmetric's schedule
   // verb = how the history line reads: "the engine air filter was last replaced" / "the oil change was last done"
-  const VERB = { engineAir: 'replaced', cabinAir: 'replaced', fuelFilter: 'replaced', plugs: 'replaced', timing: 'replaced', hoses: 'replaced', belts: 'replaced', hvFilter: 'cleaned' };
+  const VERB = { engineAir: 'replaced', cabinAir: 'replaced', fuelFilter: 'replaced', plugs: 'replaced', timing: 'replaced', hoses: 'replaced', ccv: 'replaced', belts: 'replaced', hvFilter: 'cleaned' };
   const SERVICES = {
     oil:        { name: 'oil change', carfax: /oil and filter changed|oil changed/i, job: /\boil\b.*(change|service)|\blof\b|oil & filter|oil and filter/i, sched: /engine oil/i },
     rotation:   { name: 'tire rotation', carfax: /tires? rotated/i, job: /rotat/i, sched: /rotate tire/i },
@@ -279,6 +293,7 @@
     fuelInd:    { name: 'fuel and air induction service', carfax: /fuel (system|injection)[^|]*clean|induction/i, job: /induction|fuel (system|injection)/i, sched: /^$/ },
     belts:      { name: 'drive belt', carfax: /(serpentine|drive|accessory|v-?ribbed|fan|alternator) belts?[^|]*replaced|(?<!timing )\bbelts?(\(s\))? replaced/i,
                   job: /^(?!.*inspect)(?=.*(serpentine|drive|accessory|v-?ribbed) belt)/i, sched: /drive belt|accessory belt|serpentine|v-?ribbed belt/i },
+    ccv:        { name: 'crankcase breather filter', carfax: /(crankcase|ccv|breather)[^|]*filter[^|]*replaced|(crankcase|ccv) filter/i, job: /crankcase (vent|breather)|\bccv\b|breather filter/i, sched: /breather filter|crankcase (vent|breather)|\bccv\b/i },
     hoses:      { name: 'radiator hoses', carfax: /(radiator|coolant) hoses?[^|]*replaced/i, job: /radiator hose|coolant hose/i, sched: /cooling system hoses?$/i },
   };
   // the differential wording depends on the drivetrain
@@ -358,6 +373,7 @@
     psFluid: 'keep the steering smooth and protect the pump',
     hvFilter: 'keep cooling air flowing to the hybrid battery — a clogged filter can make the battery run hot and shorten its life',
     fuelInd: 'clean carbon from the throttle body, intake and fuel injectors for smooth running and good fuel economy',
+    ccv: 'keep oil vapor from the crankcase out of the intake, and keep crankcase pressure from building up and pushing out oil seals',
   };
   const benefit = (key, v) => key === 'diff' ? diffWords(v).why : BENEFIT[key];
   // bullet labels for the Under-Hood / Driveline lines
@@ -378,13 +394,14 @@
     if (key === 'psFluid') return 'a BG power steering fluid service';
     if (key === 'fuelInd') return 'a BG fuel and air induction service';
     if (key === 'hvFilter') return 'cleaning the hybrid battery intake filter';
+    if (key === 'ccv') return 'replacing the crankcase breather filter';
     return 'this service';
   }
   const ACTION = {
     oil: 'an oil change', rotation: 'rotating the tires', engineAir: 'replacing the engine air filter', cabinAir: 'replacing the cabin air filter',
     fuelFilter: 'replacing the fuel filter', trans: 'servicing the transmission fluid', coolant: 'servicing the engine coolant',
     brakeFluid: 'flushing the brake fluid', plugs: 'replacing the spark plugs', diff: 'servicing the differential fluid',
-    timing: 'replacing the timing belt', psFluid: 'servicing the power steering fluid', fuelInd: 'a fuel and air induction service', hvFilter: 'cleaning the hybrid battery intake filter',
+    timing: 'replacing the timing belt', psFluid: 'servicing the power steering fluid', fuelInd: 'a fuel and air induction service', ccv: 'replacing the crankcase breather filter', hvFilter: 'cleaning the hybrid battery intake filter',
   };
   const action = (key, v) => key === 'diff' ? diffWords(v).act : ACTION[key];
   const span = (mo) => mo % 12 === 0 && mo >= 24 ? `${mo / 12} years` : `${mo} months`;
@@ -489,7 +506,8 @@
     const rec = recommendText(key, v), b = benefit(key, v), why = b ? ` to ${b}` : '';
     const verb = VERB[key] || 'done';
     const was = /plugs|hoses/.test(name) ? 'were' : 'was';
-    const ivMo = iv.mo || (DEFAULTS[key] && DEFAULTS[key].mo) || null;
+    // long-life coolant (factory interval 100,000+ miles with no time limit listed): 10 years, not our 5-year default
+    const ivMo = iv.mo || (key === 'coolant' && iv.src === 'schedule' && (iv.mi || 0) >= 100000 ? 120 : null) || (DEFAULTS[key] && DEFAULTS[key].mo) || null;
     const highMiTrans = key === 'trans' && v.odo > TRANS_NO_FLUSH_MI && !v.transHistory;
     const cite = citeInterval(key, v, iv, every, first, ivMo);
     const C = cite ? ' ' + cite : '';
@@ -570,7 +588,8 @@
     }
     if (hood.length) add('Under-Hood Fluids: Level & Condition', hoodDue ? 'may-rqr-attn' : 'good', hood.join('\n\n'));
 
-    const simple = [['engineAir', 'Engine Air Filter'], ['cabinAir', 'Cabin Air Filter'], ['plugs', 'Spark Plugs/Ignition Wires']];
+    const simple = [['engineAir', 'Engine Air Filter'], ['cabinAir', 'Cabin Air Filter'], ['plugs', 'Spark Plugs/Ignition Wires']]
+      .filter(([k]) => !(k === 'plugs' && /diesel/i.test(v.engine || '')));   // diesels have no spark plugs
     for (const [k, item] of simple) { const r = J(k); if (r) add(item, r.status === 'due' ? 'may-rqr-attn' : 'good', r.text); }
 
     // Driveline fluids: transmission (if set to go here) + differentials/transfer case, as labeled bullets
@@ -588,8 +607,24 @@
 
     // Only when the vehicle's schedule lists it (or it's in the history)
     for (const [k, item] of [['fuelFilter', 'Fuel Filter'], ['timing', 'Timing Belt'], ['hvFilter', 'High Voltage Battery Compartment Air Filter']]) {
-      if (!intervalFromSchedule(k, sched) && !lastDone(k, carfax, jobs).count) continue;
+      const dieselFuel = k === 'fuelFilter' && /diesel/i.test(v.engine || '');   // diesels always get a fuel filter note
+      if (!dieselFuel && !intervalFromSchedule(k, sched) && !lastDone(k, carfax, jobs).count) continue;
       const r = J(k); if (r) add(item, r.status === 'due' ? 'may-rqr-attn' : 'good', r.text);
+    }
+
+    // Crankcase breather (CCV) filter — mostly diesels; only when the schedule lists it or it's in the history.
+    // Goes on its own line if the inspection has one, otherwise as a second bullet on the Engine Air Filter line.
+    if (intervalFromSchedule('ccv', sched) || lastDone('ccv', carfax, jobs).count) {
+      const r = J('ccv');
+      if (r) {
+        const own = ['Crankcase Breather Filter', 'Crankcase Ventilation Filter', 'CCV Filter'].find((n) => findRow(n));
+        if (own) add(own, r.status === 'due' ? 'may-rqr-attn' : 'good', r.text);
+        else {
+          const ea = d.find((x) => x.item === 'Engine Air Filter');
+          if (ea) { ea.text = `• Engine air filter: ${ea.text}\n\n• Crankcase breather filter: ${r.text}`; if (r.status === 'due') ea.rating = 'may-rqr-attn'; }
+          else add('Engine Air Filter', r.status === 'due' ? 'may-rqr-attn' : 'good', `• Crankcase breather filter: ${r.text}`);
+        }
+      }
     }
 
     // BG fuel and air induction service — by mileage for every gas vehicle (plan vehicles get the coverage sentence too)
