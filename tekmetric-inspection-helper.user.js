@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Inspection Helper (History Checkover + Quick Measurements)
 // @namespace    spraggins-auto-repair
-// @version      2.9
+// @version      2.10
 // @description  On an RO's Inspections tab: "History Checkover" reads Carfax, the shop's Job History and Tekmetric's maintenance schedule and drafts client-friendly findings; "Measurements" turns tire tread, brake pad and spark plug gap readings into a rating + finding.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -605,8 +605,13 @@
     }
     if (drive.length) add('Driveline Fluids: Level & Condition', driveDue ? 'may-rqr-attn' : 'good', drive.join('\n\n'));
 
+    // Line names differ between inspection templates (the Diesel Vehicle Inspection uses its own names):
+    // use the first name this inspection has, otherwise the first one listed.
+    const pickRow = (names) => names.find((n) => findRow(n)) || names[0];
+    const fuelItem = pickRow(['Fuel Filter', 'Fuel Filters & Water Separator', 'Fuel Filters']);
+
     // Only when the vehicle's schedule lists it (or it's in the history)
-    for (const [k, item] of [['fuelFilter', 'Fuel Filter'], ['timing', 'Timing Belt'], ['hvFilter', 'High Voltage Battery Compartment Air Filter']]) {
+    for (const [k, item] of [['fuelFilter', fuelItem], ['timing', 'Timing Belt'], ['hvFilter', 'High Voltage Battery Compartment Air Filter']]) {
       const dieselFuel = k === 'fuelFilter' && /diesel/i.test(v.engine || '');   // diesels always get a fuel filter note
       if (!dieselFuel && !intervalFromSchedule(k, sched) && !lastDone(k, carfax, jobs).count) continue;
       const r = J(k); if (r) add(item, r.status === 'due' ? 'may-rqr-attn' : 'good', r.text);
@@ -617,7 +622,7 @@
     if (intervalFromSchedule('ccv', sched) || lastDone('ccv', carfax, jobs).count) {
       const r = J('ccv');
       if (r) {
-        const own = ['Crankcase Breather Filter', 'Crankcase Ventilation Filter', 'CCV Filter'].find((n) => findRow(n));
+        const own = ['Crankcase Ventilation (CCV) Filter', 'Crankcase Breather Filter', 'Crankcase Ventilation Filter', 'CCV Filter'].find((n) => findRow(n));
         if (own) add(own, r.status === 'due' ? 'may-rqr-attn' : 'good', r.text);
         else {
           const ea = d.find((x) => x.item === 'Engine Air Filter');
