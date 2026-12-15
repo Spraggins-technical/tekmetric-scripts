@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Ask for a Review
 // @namespace    spraggins-auto-repair
-// @version      1.4
+// @version      1.5
 // @description  Adds a "⭐ Review" button to every RO. It opens the RO's Chat and types a friendly thank-you text with the client's first name and our Google review link. Nothing is sent until the advisor reads it and presses Send.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -51,7 +51,7 @@
     const m = document.title.match(/RO #\d+:\s*(.*?)'s\s/);
     let n = m ? m[1].trim() : '';
     n = n.split(/\s+/)[0] || '';
-    if (!n || /^(mr|mrs|ms|dr)\.?$/i.test(n)) return 'there';
+    if (!n || /^(mr|mrs|ms|dr)\.?$/i.test(n)) return '';   // no usable first name: the message leaves the name out
     return n.charAt(0).toUpperCase() + n.slice(1).toLowerCase();
   }
   function toast(msg, bad) {
@@ -73,7 +73,9 @@
     }
     if (!box) { toast("The Chat didn't open — click Chat yourself and try again.", true); return; }
     if (box.value.trim()) { toast('The chat box already has text in it — clear it first so nothing gets mixed together.', true); box.focus(); return; }
-    const msg = MESSAGE.replace(/\{first\}/g, firstName()).replace(/\{link\}/g, REVIEW_LINKS[shopId()]);
+    const first = firstName();
+    // no name: drop "{first}" and the comma/space before it ("…Auto Repair, {first}!" → "…Auto Repair!")
+    const msg = (first ? MESSAGE.replace(/\{first\}/g, first) : MESSAGE.replace(/,?\s*\{first\}/g, '')).replace(/\{link\}/g, REVIEW_LINKS[shopId()]);
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, msg);
     box.dispatchEvent(new Event('input', { bubbles: true }));
     box.focus(); box.setSelectionRange(0, 0); box.scrollTop = 0;
