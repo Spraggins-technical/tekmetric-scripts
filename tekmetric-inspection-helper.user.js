@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Inspection Helper (History Checkover + Quick Measurements)
 // @namespace    spraggins-auto-repair
-// @version      2.16
+// @version      2.17
 // @description  On an RO's Inspections tab: "History Checkover" reads Carfax, the shop's Job History and Tekmetric's maintenance schedule and drafts client-friendly findings; "Measurements" turns tire tread, brake pad and spark plug gap readings into a rating + finding.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -31,6 +31,12 @@
   - Tekmetric auto-saves inspection edits, just like typing them yourself. Read the drafts before adding.
 
   The wording rules are in the WRITE-UPS section below. Cutoffs are in SETTINGS.
+
+  v2.17 changes
+  - Differentials: separate "Front differential" and "Rear differential" rows (BG service / Drain and fill) in the
+    History Checkover panel, plus a "Transfer case" row on 4WD/AWD. Each is picked on its own, e.g. a BG service up
+    front and a drain and fill in the rear. Leave them all blank for the standard wording. On 4WD/AWD a blank row
+    keeps the BG service for that part; on two-wheel drive only the ticked differential is named.
 
   v2.15 changes
   - BG Lifetime Protection engine service: every 5,000 miles (7,500 diesel), to match the BG LPP delivery sheet (was 10,000).
@@ -310,6 +316,22 @@
       rec: 'a BG driveline service on the differentials and the transfer case', drain: 'a drain and fill of the differential and transfer case fluids', why: 'protect the gears and bearings in the all-wheel-drive system' };
     return { name: 'differential fluid service', act: 'servicing the differential fluid', rec: 'a BG differential fluid service', drain: 'a drain and fill of the differential fluid', why: 'protect the gears and bearings in the differential' };
   }
+  // Front / rear differential (and transfer case on 4WD/AWD) are picked separately in the panel:
+  // opts.diffF / diffR / diffT = '' (standard wording), 'full' (BG service) or 'drain' (drain and fill).
+  // 4WD/AWD: a blank row keeps the standard BG service for that part. Two-wheel drive: only the ticked differential is named.
+  const DIFF_PARTS = [['diffF', 'front differential'], ['diffR', 'rear differential'], ['diffT', 'transfer case']];
+  const andList = (a) => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  function diffPicked(v) {
+    const o = v.opts || {}, multi = driveType(v) !== 'two';
+    if (!DIFF_PARTS.some(([k]) => o[k])) return null;                     // nothing ticked: standard wording
+    const parts = DIFF_PARTS.filter(([k]) => multi || k !== 'diffT')
+      .map(([k, n]) => ({ n, how: o[k] || (multi ? 'full' : '') })).filter((x) => x.how);
+    const svc = parts.filter((x) => x.how === 'full').map((x) => x.n), drn = parts.filter((x) => x.how === 'drain').map((x) => x.n);
+    const out = [];
+    if (svc.length) out.push(svc.length === 1 && !multi ? `a BG ${svc[0]} fluid service` : `a BG driveline service on ${andList(svc.map((n) => 'the ' + n))}`);
+    if (drn.length) out.push(`a drain and fill of the ${andList(drn)} fluid${drn.length > 1 ? 's' : ''}`);
+    return { rec: out.join(', and '), names: parts.map((x) => x.n) };
+  }
   const svcName = (key, v) => key === 'diff' ? diffWords(v).name : SERVICES[key].name;
 
   function intervalFromSchedule(key, sched) {
@@ -383,7 +405,11 @@
   const benefit = (key, v) => key === 'diff' ? diffWords(v).why : BENEFIT[key];
   // bullet labels for the Under-Hood / Driveline lines
   const LABEL = { trans: 'Transmission fluid', coolant: 'Coolant', brakeFluid: 'Brake fluid', psFluid: 'Power steering fluid' };
-  const diffLabel = (v) => ({ fourwd: 'Differentials and transfer case', awd: 'Differentials and transfer case' }[driveType(v)] || 'Differential');
+  const diffLabel = (v) => {
+    if (driveType(v) !== 'two') return 'Differentials and transfer case';
+    const p = diffPicked(v);                                              // two-wheel drive: name the ticked one(s)
+    return p && p.names.length ? andList(p.names).replace(/^./, (c) => c.toUpperCase()).replace(/differential and rear differential$/, 'and rear differentials') : 'Differential';
+  };
   function recommendText(key, v) {
     if (key === 'cabinAir') return 'replacing the cabin air filter and treating the A/C and heating system with BG Frigi-Fresh';
     if (key === 'brakeFluid') return DOT4_MAKES.test(v.make + ' ' + v.model) ? 'a BG DOT4 brake fluid flush' : 'a brake fluid flush';
@@ -394,7 +420,7 @@
     if (key === 'engineAir') return 'replacing the engine air filter';
     if (key === 'fuelFilter') return 'replacing the fuel filter';
     if (key === 'plugs') return 'replacing the spark plugs';
-    if (key === 'diff') return (v.opts || {}).diff === 'drain' ? diffWords(v).drain : diffWords(v).rec;
+    if (key === 'diff') { const p = diffPicked(v); return p ? p.rec : diffWords(v).rec; }
     if (key === 'timing') return 'replacing the timing belt';
     if (key === 'psFluid') return 'a BG power steering fluid service';
     if (key === 'fuelInd') {
@@ -993,13 +1019,14 @@
       st.lppSys = st.lppFound.filter((k) => (firstBg(k, st.jobs, cfRows, v) || {}).plan !== 'none');
       st.lppOn = st.lppSys.length > 0;
     }
-    st.opts = st.opts || { diff: '', trans: '', ind: '' };
+    st.opts = st.opts || { diffF: '', diffR: '', diffT: '', trans: '', ind: '' };
     v.opts = st.opts;
     const drafts = buildDrafts(v, cfRows, st.jobs, st.sched, st.lppOn ? st.lppSys : []);
     const has = (re) => drafts.some((d) => re.test(d.text));
     const optBox = (grp, val, label) => `<label><input type="checkbox" data-opt="${grp}" value="${val}" ${st.opts[grp] === val ? 'checked' : ''}> ${label}</label>`;
     const optsHtml = [
-      has(/differential/i) ? `<div><b>Differentials:</b> ${optBox('diff', 'full', 'Full BG service')} ${optBox('diff', 'drain', 'Drain and fill')}</div>` : '',
+      ...(has(/differential|transfer case/i) ? DIFF_PARTS.filter(([k]) => k !== 'diffT' || driveType(v) !== 'two').map(([k, n]) =>
+        `<div><b>${n.replace(/^./, (c) => c.toUpperCase())}:</b> ${optBox(k, 'full', 'BG service')} ${optBox(k, 'drain', 'Drain and fill')}</div>`) : []),
       has(/Transmission fluid|transmission fluid/) ? `<div><b>Transmission flush:</b> ${optBox('trans', 'dip', 'Dipstick')} ${optBox('trans', 'nodip', 'No dipstick')}</div>` : '',
       !/diesel/i.test(v.engine || '') && drafts.some((d) => d.item === 'Throttle Body/Induction System') ? `<div><b>Upper induction:</b> ${optBox('ind', 'gdi', 'GDI (direct injection)')} ${optBox('ind', 'port', 'Port injection')}</div>` : '',
     ].filter(Boolean).join('');
