@@ -33,6 +33,12 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
    If you change the dock block, change it the same way in every script and raise each `@version`.
 7. Also update `README.md` (install table) when adding a script. A copy of every script also goes on the shop's
    flash drive folder `D:\Tekmetric Flash Script` when the owner asks.
+8. **Spraggins Toolkit** (`spraggins-toolkit.user.js`) is every script in one, built by `build-toolkit.ps1`. Never edit
+   the toolkit by hand. Change the separate script (raise its `@version`), then run
+   `powershell -ExecutionPolicy Bypass -File .\build-toolkit.ps1` and commit both files. The build copies each script
+   unchanged into its own `SAR_TOOLKIT.run('<id>', …)` section, merges `@grant`/`@connect`/`@require`, and raises the
+   toolkit's version. A new script also needs a line in the build's `$features` list and in a preset if it fits.
+   Each computer's ticked features are saved in localStorage `sar-toolkit-features`. Change them from the Tampermonkey menu: "Toolkit settings".
 
 ## Scripts
 | File | What it does | Runs on |

@@ -3,6 +3,27 @@
 Tampermonkey add-ons for Tekmetric at SAR1 (Longview) and SAR2 (Tyler).
 Once a script is installed from a link below, it **updates itself** from here (Tampermonkey checks about once a day).
 
+## ⭐ Spraggins Toolkit — one script for everything (recommended)
+
+**[Install Spraggins Toolkit](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/spraggins-toolkit.user.js)**. It has every script below in one install, and you pick what each computer uses.
+
+1. Set up Tampermonkey (steps 1–2 under "First time on a computer" below).
+2. Click the install link above. Tampermonkey opens a tab: click **Install**.
+3. **Remove the old separate scripts** on that computer: Tampermonkey icon → **Dashboard**, then click the trash can next to each `Tekmetric - …` script. If you skip this, those features run twice.
+4. Open Tekmetric. The **Toolkit settings** window opens by itself the first time. Click the button for that computer's job, or tick boxes yourself, then click **Save and reload**:
+
+| Preset | Turns on |
+|---|---|
+| **Advisor** | Follow Up, Review, Tires, BG LPP, Oil Sticker, Advisor Nudges, Tech Board Hours |
+| **Tech** | Inspection Helper, Oil Sticker |
+| **TV PC** | TV Mode, Sticker Printer |
+| **Announcer PC** | New Vehicle Announcer, Sheet Announcer |
+| **Payroll** | Payroll Tally |
+
+To change it later: Tampermonkey icon → **Toolkit settings**. The choice is saved on that computer only. The Toolkit updates itself the same way the separate scripts do.
+
+> The separate scripts below still work and still update. Use either the Toolkit or the separate scripts on a computer, not both for the same feature.
+
 ## First time on a computer
 
 1. Install the **Tampermonkey** extension (Chrome Web Store or Edge Add-ons).
