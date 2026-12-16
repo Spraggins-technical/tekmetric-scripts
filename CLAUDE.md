@@ -24,8 +24,13 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
    `@match https://shop.tekmetric.com/admin/shop/*`, `@updateURL`/`@downloadURL` to the raw GitHub URL,
    `if (window.top !== window) return;` guard, and the `// UPDATES:` comment.
 5. Client-facing wording says **"client"**, never "customer".
-6. Buttons are draggable by a ⠿ handle (position saved in localStorage) and stack in the left sidebar on RO pages:
-   Oil Sticker (bottom 18px), Review (66), Tires (114), BG LPP (162). Don't cover Tekmetric's bottom bar.
+6. Floating buttons go in the shared **"⠿ Tools" dock** (`#sar-dock`), never their own `position: fixed` spot.
+   Every button script carries the same `sarDock(el, order)` block (between `// ===== Shared tool dock` and
+   `// ===== end shared tool dock =====`, near the end); whichever script loads first builds the dock. Order top→bottom:
+   1 Inspection Helper (History Checkover + Measurements), 2 BG LPP, 3 Tires, 4 Review, 5 Oil Sticker.
+   The dock starts bottom-left, drags by "⠿ Tools" (saved as corner + offset in `sar-dock-pos`, clamped on screen),
+   double-click resets it, and – / + minimizes it (`sar-dock-min`). It hides itself when none of its buttons are showing.
+   If you change the dock block, change it the same way in every script and raise each `@version`.
 7. Also update `README.md` (install table) when adding a script. A copy of every script also goes on the shop's
    flash drive folder `D:\Tekmetric Flash Script` when the owner asks.
 

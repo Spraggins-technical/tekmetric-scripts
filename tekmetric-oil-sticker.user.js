@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Oil Sticker (send to sticker printer)
 // @namespace    spraggins-auto-repair
-// @version      1.3
+// @version      1.4
 // @description  Adds a "🖨 Oil Sticker" button to every RO. It fills in the next oil change date (+6 months) and mileage (+5,000, or +7,500 for diesels) and sends the sticker to the DYMO printer on the shop TV computer.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        GM_xmlhttpRequest
@@ -15,7 +15,7 @@
 
 /*
   HOW TO USE (Longview computers — the button is hidden at Tyler, which uses its own sticker system)
-  - Open an RO. Click "🖨 Oil Sticker" (bottom-left; drag it by "⠿" to move it, double-click "⠿" to put it back).
+  - Open an RO. Click "🖨 Oil Sticker" (in the "⠿ Tools" box, bottom-left).
   - Check the date and mileage (you can change them), then click "Send to sticker printer".
   - The sticker prints on the DYMO at the shop TV computer within about 10 seconds.
   - With "Add a note to Customer Concerns" ticked (default), it also adds a Customer Concern on the RO's
@@ -110,7 +110,7 @@
   // ---------- UI ----------
   const css = document.createElement('style');
   css.textContent = `
-    #jos-btn { position: fixed; left: 18px; bottom: 18px; z-index: 1200; display: flex; align-items: center; gap: 4px; }
+    #jos-btn { display: flex; align-items: center; gap: 4px; }
     #jos-btn .go { border: 0; border-radius: 10px; padding: 10px 14px; font: 700 14px Inter, Roboto, sans-serif; color: #fff; background: #37474f; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
     #jos-btn .grip { cursor: grab; padding: 8px 4px; color: #37474f; font: 700 14px sans-serif; user-select: none; touch-action: none; }
     #jos-pop { position: fixed; z-index: 1300; left: 18px; bottom: 70px; width: 300px; background: #fff; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.35);
@@ -130,26 +130,11 @@
 
   const wrap = document.createElement('div');
   wrap.id = 'jos-btn';
-  wrap.innerHTML = '<span class="grip" title="Drag to move · double-click to put back">⠿</span><button class="go">🖨 Oil Sticker</button>';
-  document.body.appendChild(wrap);
+  wrap.innerHTML = '<button class="go">🖨 Oil Sticker</button>';
+  sarDock(wrap, 5);
   wrap.querySelector('.go').onclick = openPop;
   setInterval(() => { wrap.style.display = onRO() ? '' : 'none'; if (!onRO()) { const p = document.getElementById('jos-pop'); if (p) p.remove(); } }, 800);
 
-  // drag by the ⠿ handle (remembered on this computer)
-  const POS_KEY = 'jos-btn-pos';
-  const place = (x, y) => { const r = wrap.getBoundingClientRect();
-    Object.assign(wrap.style, { left: Math.max(4, Math.min(innerWidth - r.width - 4, x)) + 'px', top: Math.max(4, Math.min(innerHeight - r.height - 4, y)) + 'px', bottom: 'auto' }); };
-  try { const p = JSON.parse(localStorage.getItem(POS_KEY) || 'null'); if (p) requestAnimationFrame(() => place(p.x, p.y)); } catch {}
-  const grip = wrap.querySelector('.grip');
-  grip.addEventListener('pointerdown', (e) => {
-    e.preventDefault(); const r = wrap.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
-    grip.setPointerCapture(e.pointerId);
-    const mv = (ev) => place(ev.clientX - dx, ev.clientY - dy);
-    const up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up);
-      const b = wrap.getBoundingClientRect(); try { localStorage.setItem(POS_KEY, JSON.stringify({ x: b.left, y: b.top })); } catch {} };
-    grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up);
-  });
-  grip.addEventListener('dblclick', () => { try { localStorage.removeItem(POS_KEY); } catch {} Object.assign(wrap.style, { left: '', top: '', bottom: '' }); });
 
   function openPop() {
     let p = document.getElementById('jos-pop');
@@ -207,4 +192,91 @@
       });
     };
   }
+
+  // ===== Shared tool dock (v1) — the SAME block is in every Spraggins Tekmetric script; whichever loads first builds it. =====
+  // All the floating buttons (History Checkover, Measurements, BG LPP, Tires, Review, Oil Sticker) sit stacked in one box,
+  // in a fixed order, so they can never land on top of each other. Drag the box by "⠿ Tools" (it remembers the corner
+  // you put it in, so a different window size can't throw it off-screen), double-click "⠿ Tools" to put it back
+  // bottom-left, and click – / + to minimize or show the buttons (remembered on this computer).
+  function sarDock(el, order) {
+    let d = document.getElementById('sar-dock');
+    if (!d) {
+      const KEY = 'sar-dock-pos', MIN = 'sar-dock-min', DEF = { h: 'left', x: 18, v: 'bottom', y: 18 };
+      const st = document.createElement('style');
+      st.textContent = `
+        #sar-dock { position: fixed; z-index: 1200; display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 12px;
+          background: rgba(255,255,255,.94); box-shadow: 0 3px 14px rgba(0,0,0,.28); font: 700 12px Inter, Roboto, sans-serif; }
+        #sar-dock.empty { display: none !important; }
+        #sar-dock .sar-bar { display: flex; align-items: center; gap: 4px; color: #455a64; user-select: none; }
+        #sar-dock .sar-grip { flex: 1; cursor: grab; padding: 3px 6px; letter-spacing: .5px; touch-action: none; white-space: nowrap; }
+        #sar-dock.drag { opacity: .85; } #sar-dock.drag .sar-grip { cursor: grabbing; }
+        #sar-dock .sar-min { border: 0; border-radius: 6px; background: #eceff1; color: #37474f; font: 700 15px/1 sans-serif;
+          width: 26px; height: 22px; padding: 0; cursor: pointer; box-shadow: none; }
+        #sar-dock .sar-items { display: flex; flex-direction: column; gap: 6px; }
+        #sar-dock.min .sar-items { display: none; }
+        #sar-dock .sar-items > * { position: static !important; inset: auto !important; transform: none !important; display: flex; flex-direction: column; gap: 6px; }
+        #sar-dock .sar-items .grip { display: none !important; }
+        #sar-dock .sar-items button { width: 100%; text-align: left; white-space: nowrap; }`;
+      document.head.appendChild(st);
+      d = document.createElement('div');
+      d.id = 'sar-dock';
+      d.className = 'empty';
+      d.innerHTML = '<div class="sar-bar"><span class="sar-grip" title="Drag to move · double-click to put back">⠿ Tools</span>'
+        + '<button class="sar-min" title="Minimize">–</button></div><div class="sar-items"></div>';
+      document.body.appendChild(d);
+      const items = d.querySelector('.sar-items'), grip = d.querySelector('.sar-grip'), minB = d.querySelector('.sar-min');
+      let pos = { ...DEF };
+      try { pos = { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
+      // pos = which corner + distance from it; clamped every time so the box always stays fully on screen
+      const apply = () => {
+        const r = d.getBoundingClientRect();
+        const x = Math.max(4, Math.min(innerWidth - r.width - 4, pos.x)), y = Math.max(4, Math.min(innerHeight - r.height - 4, pos.y));
+        Object.assign(d.style, { left: 'auto', right: 'auto', top: 'auto', bottom: 'auto' });
+        d.style[pos.h === 'right' ? 'right' : 'left'] = x + 'px';
+        d.style[pos.v === 'top' ? 'top' : 'bottom'] = y + 'px';
+      };
+      const fromRect = (L, T, w, h) => {
+        const hs = L + w / 2 < innerWidth / 2 ? 'left' : 'right', vs = T + h / 2 < innerHeight / 2 ? 'top' : 'bottom';
+        return { h: hs, x: Math.round(hs === 'left' ? L : innerWidth - L - w), v: vs, y: Math.round(vs === 'top' ? T : innerHeight - T - h) };
+      };
+      const setMin = (m, save) => {
+        d.classList.toggle('min', m);
+        minB.textContent = m ? '+' : '–';
+        minB.title = m ? 'Show the buttons' : 'Minimize';
+        if (save) try { localStorage.setItem(MIN, m ? '1' : ''); } catch {}
+        apply();
+      };
+      let m0 = false; try { m0 = localStorage.getItem(MIN) === '1'; } catch {}
+      setMin(m0, false);
+      minB.onclick = () => setMin(!d.classList.contains('min'), true);
+      grip.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        const r = d.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+        grip.setPointerCapture(e.pointerId);
+        d.classList.add('drag');
+        const mv = (ev) => { pos = fromRect(ev.clientX - dx, ev.clientY - dy, r.width, r.height); apply(); };
+        const up = () => {
+          grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up);
+          d.classList.remove('drag');
+          const b = d.getBoundingClientRect(); pos = fromRect(b.left, b.top, b.width, b.height);
+          try { localStorage.setItem(KEY, JSON.stringify(pos)); } catch {}
+        };
+        grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+      });
+      grip.addEventListener('dblclick', () => { pos = { ...DEF }; try { localStorage.removeItem(KEY); } catch {} apply(); });
+      addEventListener('resize', apply);
+      // hide the whole box when none of its buttons apply to this page; re-clamp as buttons come and go
+      setInterval(() => {
+        const any = [...items.children].some((c) => c.style.display !== 'none' && getComputedStyle(c).display !== 'none');
+        d.classList.toggle('empty', !any);
+        if (any) apply();
+      }, 400);
+      // the old one-button-at-a-time positions are no longer used
+      try { ['jih-btns-pos', 'jlpp-btn-pos', 'jtl-btn-pos', 'jrr-btn-pos', 'jos-btn-pos'].forEach((k) => localStorage.removeItem(k)); } catch {}
+    }
+    el.style.order = order;
+    d.querySelector('.sar-items').appendChild(el);
+  }
+  // ===== end shared tool dock =====
 })();
