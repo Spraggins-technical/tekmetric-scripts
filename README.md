@@ -75,6 +75,8 @@ When that happens, add the PDF by hand. You'll find it in `C:\AlignInbox\Problem
 
 ### TV computer (one time)
 
+> **Shortcut:** put [`alignment/Setup TV PC for alignments.bat`](alignment/Setup%20TV%20PC%20for%20alignments.bat) and `tv-alignment-helper.ps1` in the same folder, for example on a USB drive. Double-click the .bat on the TV computer and click **Yes** when Windows asks. It does steps 1–4 and shows the computer's name. Then do steps 5–7 by hand.
+
 1. **Make the inbox folder and share it.**
    - Create the folder `C:\AlignInbox`.
    - Right-click it → **Properties** → **Sharing** → **Advanced Sharing** → tick **Share this folder**, and set the share name to `AlignInbox`.
