@@ -98,6 +98,8 @@ When that happens, add the PDF by hand. You'll find it in `C:\AlignInbox\Problem
 
 ### Hunter / WinAlign computer (one time)
 
+> **Shortcut:** set up the TV computer first. Then put [`alignment/Setup Hunter PC for alignments.bat`](alignment/Setup%20Hunter%20PC%20for%20alignments.bat) and `Send alignment to Tekmetric.bat` in the same folder, for example on a USB drive. Double-click the setup on the Hunter computer and type the TV computer's name. It does steps 1–5 and doesn't need administrator rights.
+
 1. **Make the save folder.** Create the folder `C:\Alignments`.
 2. **Copy the send button.** Save [`alignment/Send alignment to Tekmetric.bat`](alignment/Send%20alignment%20to%20Tekmetric.bat) into `C:\Spraggins`.
 3. **Point it at the TV computer.**
