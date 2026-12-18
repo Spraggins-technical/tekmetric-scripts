@@ -14,9 +14,9 @@ Once a script is installed from a link below, it **updates itself** from here (T
 
 | Preset | Turns on |
 |---|---|
-| **Advisor** | Follow Up, Review, Tires, BG LPP, Oil Sticker, Advisor Nudges, Tech Board Hours |
-| **Tech** | Inspection Helper, Oil Sticker |
-| **TV PC** | TV Mode, Sticker Printer |
+| **Advisor** | Follow Up, Review, Tires, BG LPP, Oil Sticker – send button, Advisor Nudges, Tech Board Hours |
+| **Tech** | Inspection Helper, Oil Sticker – send button |
+| **TV PC** | TV Mode, Oil Sticker – PRINTER (only the PC with the DYMO) |
 | **Announcer PC** | New Vehicle Announcer, Sheet Announcer |
 | **Payroll** | Payroll Tally |
 
