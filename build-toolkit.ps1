@@ -23,6 +23,7 @@ $features = @(
   @{ id='bglpp';      file='tekmetric-bg-lpp.user.js';                name='BG LPP';                where='admin' },
   @{ id='oil';        file='tekmetric-oil-sticker.user.js';           name='Oil Sticker – send button (any PC)'; where='admin' },
   @{ id='printer';    file='tekmetric-sticker-printer.user.js';       name='Oil Sticker – PRINTER (DYMO PC only)'; where='tek' },
+  @{ id='alignment';  file='tekmetric-alignment.user.js';            name='Alignment results (TV PC only)'; where='admin' },
   @{ id='nudges';     file='tekmetric-advisor-nudges.user.js';        name='Advisor Nudges';        where='admin' },
   @{ id='techhours';  file='tekmetric-tech-board-hours.user.js';      name='Tech Board Hours';      where='admin' },
   @{ id='inspection'; file='tekmetric-inspection-helper.user.js';     name='Inspection Helper';     where='admin' },
@@ -108,6 +109,7 @@ __META__// @run-at        document-idle
 
   UPDATES:
   - 1.0  First version: all 13 scripts in one, with "Toolkit settings" and role presets.
+  - 1.2  Added "Alignment results (TV PC only)" (also in the TV PC preset).
   - later versions: rebuilt from the separate scripts (see each section's "from ... vX" line).
 */
 
@@ -120,7 +122,7 @@ __FEATURES__
   const PRESETS = [
     { name: 'Advisor',      ids: ['followup', 'review', 'tires', 'bglpp', 'oil', 'nudges', 'techhours'] },
     { name: 'Tech',         ids: ['inspection', 'oil'] },
-    { name: 'TV PC',        ids: ['tvmode', 'printer'] },
+    { name: 'TV PC',        ids: ['tvmode', 'printer', 'alignment'] },
     { name: 'Announcer PC', ids: ['announcer', 'sheetann'] },
     { name: 'Payroll',      ids: ['payroll'] },
   ];

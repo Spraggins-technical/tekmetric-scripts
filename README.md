@@ -16,7 +16,7 @@ Once a script is installed from a link below, it **updates itself** from here (T
 |---|---|
 | **Advisor** | Follow Up, Review, Tires, BG LPP, Oil Sticker – send button, Advisor Nudges, Tech Board Hours |
 | **Tech** | Inspection Helper, Oil Sticker – send button |
-| **TV PC** | TV Mode, Oil Sticker – PRINTER (only the PC with the DYMO) |
+| **TV PC** | TV Mode, Oil Sticker – PRINTER (only the PC with the DYMO), Alignment results |
 | **Announcer PC** | New Vehicle Announcer, Sheet Announcer |
 | **Payroll** | Payroll Tally |
 
@@ -52,6 +52,7 @@ To change it later: Tampermonkey icon → **Toolkit settings**. The choice is sa
 | **Ask for a Review** — "⭐ Review" button on the RO types a thank-you + Google review link into the Chat (advisor presses Send) (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-review-request.user.js) |
 | **Tire Lookup** — "🛞 Tires" button on the RO: copies the tire size and opens U.S. AutoForce / NTW (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-tire-lookup.user.js) |
 | **BG LPP Sheet** — "🛡 BG LPP" button fills in the BG LPP Active Delivery Sheet (gas/diesel) from today's BG jobs, ready to print, and shows what's coming due next visit (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-bg-lpp.user.js) |
+| **Alignment Results** — adds each Hunter alignment printout to the vehicle's open RO as a Customer Concern "Alignment results" with a plain-English description and the PDF (see the setup below) | ONLY the TV computer | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-alignment.user.js) |
 
 Notes
 - BG LPP Sheet uses the blank BG sheets in the `bg` folder of this repository — don't rename or delete them.
@@ -59,6 +60,56 @@ Notes
 - Don't put the New Vehicle Announcer on the TV computer — TV Mode already announces.
 - Sticker Printer: keep a Tekmetric page open on the DYMO computer (TV mode is fine). Test it from the Tampermonkey icon → "Print a test sticker".
   If DYMO Connect can't be reached it prints through Chrome instead — add `--kiosk-printing` to that computer's Chrome startup shortcut and make the DYMO (30334 labels) the default printer so nothing pops up.
+
+## Alignment results: Hunter machine → Tekmetric
+
+After an alignment, the tech sends the printout from the Hunter computer. The TV computer finds the vehicle's open RO by VIN and adds a new Customer Concern called **"Alignment results (date)"**. The concern holds a plain-English write-up for the client, with the PDF attached. The TV then shows **"✔ Alignment added to RO 42514 – 2009 Subaru Forester"**.
+
+The TV computer never guesses. If anything is unclear, it shows a **red alert** on the TV and attaches nothing:
+- no VIN on the printout
+- no open RO for that vehicle
+- more than one open RO for that vehicle
+- the RO is posted
+
+When that happens, add the PDF by hand. You'll find it in `C:\AlignInbox\Problem` on the TV computer.
+
+### TV computer (one time)
+
+1. **Make the inbox folder and share it.**
+   - Create the folder `C:\AlignInbox`.
+   - Right-click it → **Properties** → **Sharing** → **Advanced Sharing** → tick **Share this folder**, and set the share name to `AlignInbox`.
+   - Click **Permissions**, give **Everyone** **Change**, then click **OK** twice.
+2. **Copy the helper.** Make the folder `C:\Spraggins`. Save [`alignment/tv-alignment-helper.ps1`](alignment/tv-alignment-helper.ps1) into it: open the file on GitHub, click **Download raw file**, then move it there.
+3. **Start the helper with Windows.**
+   - Press **Win + R**, type `shell:startup` and press Enter.
+   - Right-click in that folder → **New → Shortcut**, and paste this as the location:
+     `powershell.exe -WindowStyle Hidden -ExecutionPolicy Bypass -File "C:\Spraggins\tv-alignment-helper.ps1"`
+   - Name it **Alignment helper**, then double-click it once to start it now.
+4. **Check the helper is running.** In Chrome, open `http://127.0.0.1:8770/ping`. It should say `"ok":true`.
+5. **Turn on the Tampermonkey script.** Either go to **Toolkit settings** and tick **Alignment results (TV PC only)** (it's in the **TV PC** preset), or use the separate **Alignment Results** install link above.
+6. **Open the alignment tab.** Open a **second** Chrome tab at `https://shop.tekmetric.com/admin/shop/10130/repair-orders#alignment-tab` (for Tyler, use `12649` instead of `10130`).
+   - Leave it open behind the TV tab.
+   - A small gray tag in its bottom-right corner should say **"📐 Alignment tab — waiting for printouts"**.
+   - Never use this tab for anything else. It opens ROs by itself.
+7. **Keep Chrome from putting the tab to sleep.** Go to `chrome://settings/performance` → **Always keep these sites active** → **Add** → `shop.tekmetric.com`.
+8. **Write down the TV computer's name.** It's under **Settings → System → About → Device name**. You'll need it on the Hunter computer.
+
+### Hunter / WinAlign computer (one time)
+
+1. **Make the save folder.** Create the folder `C:\Alignments`.
+2. **Copy the send button.** Save [`alignment/Send alignment to Tekmetric.bat`](alignment/Send%20alignment%20to%20Tekmetric.bat) into `C:\Spraggins`.
+3. **Point it at the TV computer.**
+   - Right-click the file → **Edit**.
+   - In the line `set "DEST=\\TV-PC\AlignInbox"`, change `TV-PC` to the TV computer's name.
+   - Save and close.
+4. **Put the button on the desktop.** Right-click the file → **Show more options** → **Send to → Desktop (create shortcut)**.
+5. **Test the connection.** In File Explorer, type `\\<TV computer name>\AlignInbox` in the address bar. It should open the folder.
+
+### Every alignment
+
+1. In WinAlign, print the **Before / Current Measurements** page. Choose **Microsoft Print to PDF** and save it in `C:\Alignments`. Any file name is fine.
+2. Double-click **Send alignment to Tekmetric** on the desktop.
+3. Within about a minute, the TV shows **✔ Alignment added to RO …** in green, or a red alert explaining why it didn't.
 
 ## Updating a script (admin)
 

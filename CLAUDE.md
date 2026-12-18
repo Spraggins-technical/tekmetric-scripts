@@ -56,6 +56,24 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 | tekmetric-review-request | "⭐ Review" types a thank-you + Google review link into the RO Chat (advisor presses Send) | advisor PCs |
 | tekmetric-tire-lookup | "🛞 Tires" copies the tire size and opens U.S. AutoForce + NTW (GM_openInTab) | advisor PCs |
 | tekmetric-bg-lpp | "🛡 BG LPP" fills the BG LPP Active Delivery Sheet PDF (pdf-lib) from today's BG jobs, saves it as a Customer Concern with the PDF as media, shows "coming due" next visit | advisor PCs |
+| tekmetric-alignment | Hunter alignment PDF → new Customer Concern "Alignment results (date)" + description + PDF on the vehicle's one open RO (VIN match) | TV PC only (second "alignment tab") |
+
+## Alignment results (tekmetric-alignment + `alignment/`)
+- Flow: Hunter PC prints the WinAlign "ExpressAlign" Before/Current page to PDF in `C:\Alignments` → `alignment/Send alignment to Tekmetric.bat`
+  copies every PDF there to `\\<TV PC>\AlignInbox` (moves originals to `C:\Alignments\Sent`) → `alignment/tv-alignment-helper.ps1` on the TV PC
+  serves `C:\AlignInbox` on `http://127.0.0.1:8770` (`/list`, `/file?name=`, `/done?name=&result=ok|problem&note=` → `Done\` / `Problem\`, log `helper.log`)
+  → the userscript, in a tab marked with `#alignment-tab` (sessionStorage `sar-align-tab`), reads the PDF with pdf.js (main-thread worker via the
+  second @require), finds the RO, navigates there and adds the concern (same addConcern steps as BG LPP). Messages go to every Tekmetric tab via
+  localStorage `sar-align-msg` (so the TV tab shows them).
+- PDF text order: per section ("Before Measurements" / "Current Measurements") 14 gauges, each = 2 spec limits (or `.....`) + reading:
+  LF camber, caster, toe; RF camber, caster, toe; front total toe; steer ahead; LR camber, toe; RR camber, toe; rear total toe; thrust.
+  The `R000346` in the corner is WinAlign's record number, NOT the Tekmetric RO.
+- RO lookup (read-only APIs, page session cookies): `/api/search/shop/<shop>?q=<VIN>&size=20` → `entities.customers.items[].vehicles[]` (vin, ymme, id);
+  `/api/shop/<shop>/repair-orders?tab=0&customerId=<id>&repairOrderStatus=1,2,3&size=100` (1,2,3 = estimate / WIP / complete = not posted);
+  match `vehicleDescription` to the vehicle's ymme. Exactly one → go; else red alert, nothing attached. `?q=<RO#>` also finds
+  `entities.repairOrders.items[]` with `vehicle.id` (for the planned "RO number typed in WinAlign" option — not built yet, owner to send a sample).
+- Description rules (owner's): total toe; "adjusted" = toe moved > 0.05°, camber > 0.2°; caster + rear camber treated as not adjustable;
+  never mention the steering wheel; no factory spec (`.....`) = leave the angle out; description goes in the CONCERN text (tech findings are for inspections).
 
 `bg/` holds the blank BG sheets (`BG_LPP_Gas_Delivery_Sheet.pdf`, `BG_LPP_Diesel_Delivery_Sheet.pdf`, AcroForm). Don't rename them.
 
