@@ -31,6 +31,10 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
    The dock starts bottom-left, drags by "⠿ Tools" (saved as corner + offset in `sar-dock-pos`, clamped on screen),
    double-click resets it, and – / + minimizes it (`sar-dock-min`). It hides itself when none of its buttons are showing.
    If you change the dock block, change it the same way in every script and raise each `@version`.
+   One exception (owner's request, 12/20): on the Payment tab, Review also adds a glowing "⭐ Ask for a Review" card
+   (`#jrr-pay`, 144 px tall like the payment-method buttons) INSIDE the page, appended to the "Repair Order Summary"
+   column (the `h4`'s parent), so it takes its own space and covers nothing. Drag by ⠿ (CSS `translate`); it's back
+   under the summary every time the Payment tab is opened.
 7. Also update `README.md` (install table) when adding a script. A copy of every script also goes on the shop's
    flash drive folder `D:\Tekmetric Flash Script` when the owner asks.
 8. **Spraggins Toolkit** (`spraggins-toolkit.user.js`) is every script in one, built by `build-toolkit.ps1`. Never edit
