@@ -59,6 +59,7 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 | tekmetric-follow-up | "📞 Follow Up" call list from Reports → Declined Jobs (Marketable), shared "Called" notes | advisor PCs |
 | tekmetric-review-request | "⭐ Review" types a thank-you + Google review link into the RO Chat (advisor presses Send) | advisor PCs |
 | tekmetric-tire-lookup | "🛞 Tires" copies the tire size and opens U.S. AutoForce + NTW (GM_openInTab) | advisor PCs |
+| tekmetric-tire-to-estimate | "➕ Add to Tekmetric" on U.S. AutoForce / NTW tires (GM_setValue, nothing ordered) → fills a Tires line in the open job on that RO's Estimate tab; holds the tire ("🛞 Tire waiting" card, dock order 3) until a job editor is open. Fill only, advisor saves | advisor PCs |
 | tekmetric-bg-lpp | "🛡 BG LPP" fills the BG LPP Active Delivery Sheet PDF (pdf-lib) from today's BG jobs, saves it as a Customer Concern with the PDF as media, shows "coming due" next visit | advisor PCs |
 | tekmetric-alignment | Hunter alignment PDF → new Customer Concern "Alignment results (date)" + description + PDF on the vehicle's one open RO (VIN match) | Hunter alignment PC ("📐 Alignment" dock button, order 6) |
 

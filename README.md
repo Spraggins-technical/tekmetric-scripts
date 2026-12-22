@@ -14,7 +14,7 @@ Once a script is installed from a link below, it **updates itself** from here (T
 
 | Preset | Turns on |
 |---|---|
-| **Advisor** | Follow Up, Review, Tires, BG LPP, Oil Sticker – send button, Advisor Nudges, Tech Board Hours |
+| **Advisor** | Follow Up, Review, Tires, Tire to Estimate, BG LPP, Oil Sticker – send button, Advisor Nudges, Tech Board Hours |
 | **Tech** | Inspection Helper, Oil Sticker – send button |
 | **TV PC** | TV Mode, Oil Sticker – PRINTER (only the PC with the DYMO) |
 | **Hunter PC** | Alignment button |
@@ -52,6 +52,7 @@ To change it later: Tampermonkey icon → **Toolkit settings**. The choice is sa
 | **Follow Up** — "📞 Follow Up" call list from the Declined Jobs report: biggest dollars first, phone lookup, shared "Called" + note (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-follow-up.user.js) |
 | **Ask for a Review** — "⭐ Review" button on the RO types a thank-you + Google review link into the Chat (advisor presses Send) (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-review-request.user.js) |
 | **Tire Lookup** — "🛞 Tires" button on the RO: copies the tire size and opens U.S. AutoForce / NTW (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-tire-lookup.user.js) |
+| **Tire to Estimate** — "➕ Add to Tekmetric" on each tire at U.S. AutoForce / NTW: back on the RO it fills a Tires line in the open job (brand, model, part #, size, load/speed, UTQG, warranty, qty, cost); the advisor clicks SAVE. Start from the 🛞 Tires button (needs Tire Lookup) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-tire-to-estimate.user.js) |
 | **BG LPP Sheet** — "🛡 BG LPP" button fills in the BG LPP Active Delivery Sheet (gas/diesel) from today's BG jobs, ready to print, and shows what's coming due next visit (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-bg-lpp.user.js) |
 | **Alignment Results** — "📐 Alignment" button: pick the Hunter alignment printout (PDF) and it is added to the vehicle's open RO as a Customer Concern "Alignment results" with a plain-English description and the PDF (see below) | The Hunter alignment computer | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-alignment.user.js) |
 

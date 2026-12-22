@@ -20,6 +20,7 @@ $features = @(
   @{ id='followup';   file='tekmetric-follow-up.user.js';             name='Follow Up';             where='admin' },
   @{ id='review';     file='tekmetric-review-request.user.js';        name='Review';                where='admin' },
   @{ id='tires';      file='tekmetric-tire-lookup.user.js';           name='Tires';                 where='tires' },
+  @{ id='tire2est';   file='tekmetric-tire-to-estimate.user.js';      name='Tire to Estimate';      where='tires' },
   @{ id='bglpp';      file='tekmetric-bg-lpp.user.js';                name='BG LPP';                where='admin' },
   @{ id='oil';        file='tekmetric-oil-sticker.user.js';           name='Oil Sticker – send button (any PC)'; where='admin' },
   @{ id='printer';    file='tekmetric-sticker-printer.user.js';       name='Oil Sticker – PRINTER (DYMO PC only)'; where='tek' },
@@ -111,6 +112,7 @@ __META__// @run-at        document-idle
   - 1.0  First version: all 13 scripts in one, with "Toolkit settings" and role presets.
   - 1.2  Added "Alignment results (TV PC only)" (also in the TV PC preset).
   - 1.4  Alignment is now a "📐 Alignment" button on the Hunter PC (new "Hunter PC" preset; no longer in TV PC).
+  - 1.5  Added "Tire to Estimate" (Advisor preset).
   - later versions: rebuilt from the separate scripts (see each section's "from ... vX" line).
 */
 
@@ -121,7 +123,7 @@ const SAR_TOOLKIT = (function () {
 __FEATURES__
   ];
   const PRESETS = [
-    { name: 'Advisor',      ids: ['followup', 'review', 'tires', 'bglpp', 'oil', 'nudges', 'techhours'] },
+    { name: 'Advisor',      ids: ['followup', 'review', 'tires', 'tire2est', 'bglpp', 'oil', 'nudges', 'techhours'] },
     { name: 'Tech',         ids: ['inspection', 'oil'] },
     { name: 'TV PC',        ids: ['tvmode', 'printer'] },
     { name: 'Hunter PC',    ids: ['alignment'] },
