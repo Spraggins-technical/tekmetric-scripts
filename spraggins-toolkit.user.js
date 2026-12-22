@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Spraggins Toolkit (all Tekmetric add-ons in one)
 // @namespace     spraggins-auto-repair
-// @version       1.3
+// @version       1.4
 // @description   Every Spraggins Tekmetric add-on in one script. Tampermonkey icon -> "Toolkit settings" to tick which ones this computer uses (Advisor, Tech, TV PC, Announcer PC, Payroll presets).
 // @match         https://shop.tekmetric.com/*
 // @match         https://shop.usautoforce.com/*
@@ -36,6 +36,7 @@
   UPDATES:
   - 1.0  First version: all 13 scripts in one, with "Toolkit settings" and role presets.
   - 1.2  Added "Alignment results (TV PC only)" (also in the TV PC preset).
+  - 1.4  Alignment is now a "📐 Alignment" button on the Hunter PC (new "Hunter PC" preset; no longer in TV PC).
   - later versions: rebuilt from the separate scripts (see each section's "from ... vX" line).
 */
 
@@ -49,7 +50,7 @@ const SAR_TOOLKIT = (function () {
     { id: 'bglpp', name: 'BG LPP', where: 'admin' },
     { id: 'oil', name: 'Oil Sticker – send button (any PC)', where: 'admin' },
     { id: 'printer', name: 'Oil Sticker – PRINTER (DYMO PC only)', where: 'tek' },
-    { id: 'alignment', name: 'Alignment results (TV PC only)', where: 'admin' },
+    { id: 'alignment', name: 'Alignment button (Hunter PC)', where: 'admin' },
     { id: 'nudges', name: 'Advisor Nudges', where: 'admin' },
     { id: 'techhours', name: 'Tech Board Hours', where: 'admin' },
     { id: 'inspection', name: 'Inspection Helper', where: 'admin' },
@@ -61,7 +62,8 @@ const SAR_TOOLKIT = (function () {
   const PRESETS = [
     { name: 'Advisor',      ids: ['followup', 'review', 'tires', 'bglpp', 'oil', 'nudges', 'techhours'] },
     { name: 'Tech',         ids: ['inspection', 'oil'] },
-    { name: 'TV PC',        ids: ['tvmode', 'printer', 'alignment'] },
+    { name: 'TV PC',        ids: ['tvmode', 'printer'] },
+    { name: 'Hunter PC',    ids: ['alignment'] },
     { name: 'Announcer PC', ids: ['announcer', 'sheetann'] },
     { name: 'Payroll',      ids: ['payroll'] },
   ];
@@ -2019,25 +2021,22 @@ SAR_TOOLKIT.run('printer', function () {
 });
 
 // #############################################################################################
-// ##  Alignment results (TV PC only)  —  from tekmetric-alignment.user.js v1.0 (copied unchanged)
+// ##  Alignment button (Hunter PC)  —  from tekmetric-alignment.user.js v2.0 (copied unchanged)
 // #############################################################################################
 SAR_TOOLKIT.run('alignment', function () {
 
 /*
-  HOW IT WORKS
-  - Hunter computer: print the alignment to "Microsoft Print to PDF" into C:\Alignments, then double-click
-    "Send alignment to Tekmetric" (alignment\Send alignment to Tekmetric.bat). The PDF lands in C:\AlignInbox on the TV computer.
-  - TV computer: alignment\tv-alignment-helper.ps1 runs in the background and hands those PDFs to this script.
-  - This script works in a SECOND Tekmetric tab on the TV computer (the "alignment tab"), so the TV screen tab is never touched.
-    To make a tab the alignment tab: open https://shop.tekmetric.com/admin/shop/10130/repair-orders#alignment-tab
-    (Tyler: 12649), or Tampermonkey icon -> "Make this tab the alignment tab". A small "Alignment tab" tag shows bottom-right.
-  - For each new printout it reads the VIN and every Before / Current reading, writes the description with fixed rules
+  HOW IT WORKS (all on the Hunter computer, nothing on the network)
+  - After the alignment, print the Before / Current measurements page in WinAlign to "Microsoft Print to PDF"
+    and save it in C:\Alignments (any name).
+  - In Tekmetric (any page), click "📐 Alignment" in the ⠿ Tools box and pick the PDF (you can pick several).
+  - For each printout it reads the VIN and every Before / Current reading, writes the description with fixed rules
     (no AI), finds the vehicle by VIN, and only goes ahead when that vehicle has exactly ONE open (not posted) RO.
-    Then it adds a Customer Concern:  "Alignment results (<printout date>)" + the description, with the PDF attached.
-  - It never guesses: no VIN, no open RO, more than one open RO, or a posted/locked RO -> a red alert on the TV
-    and nothing is attached. The PDF is moved to C:\AlignInbox\Problem (done ones go to C:\AlignInbox\Done).
-  - Messages show on EVERY Tekmetric tab on this computer (so the TV shows them): green for 2 minutes,
-    red until clicked (or 30 minutes).
+    Then it opens that RO and adds a Customer Concern  "Alignment results (<printout date>)" + the description,
+    with the PDF attached, and shows a green "Alignment added to RO …".
+  - It never guesses: no VIN, no open RO, more than one open RO, or a posted/locked RO -> a red message and
+    nothing is attached. Add that one by hand.
+  - Picking the same printout twice is safe: it sees the concern is already there and doesn't add it again.
 
   DESCRIPTION RULES (ALIGN_RULES below)
   - Toe = total toe. "Adjusted" when it moved more than 0.05°; camber when it moved more than 0.2°.
@@ -2048,7 +2047,9 @@ SAR_TOOLKIT.run('alignment', function () {
   - The steering wheel (steer ahead) is never mentioned. Says "client", never "customer".
 
   UPDATES:
-  - 1.0  First version (VIN matching only; RO number from the printout to be added once a sample with it exists).
+  - 2.0  Runs on the Hunter computer with a "📐 Alignment" button (pick the PDF). No more TV computer helper,
+         shared folder or send button.
+  - 1.0  First version (TV computer + shared folder; VIN matching only).
 */
 
 (function () {
@@ -2057,17 +2058,13 @@ SAR_TOOLKIT.run('alignment', function () {
 
   // ============== SETTINGS ==============
   const SHOPS = ['10130', '12649'];          // Longview (SAR1) + Tyler (SAR2)
-  const HELPER = 'http://127.0.0.1:8770';    // tv-alignment-helper.ps1
-  const POLL_MS = 20000;                     // how often the alignment tab checks for new printouts
   const OPEN_STATUSES = '1,2,3';             // Estimate, Work-In-Progress, Complete = not posted yet
   const CONCERN_TITLE = 'Alignment results';
   const ALIGN_RULES = { toeAdjusted: 0.05, camberAdjusted: 0.2, eps: 0.0001 };
   // ======================================
 
-  const TAB_KEY = 'sar-align-tab';     // sessionStorage: this tab is the alignment tab
-  const JOB_KEY = 'sar-align-job';     // sessionStorage: the printout being added (survives the page change to the RO)
-  const MSG_KEY = 'sar-align-msg';     // localStorage: the last message, shown on every Tekmetric tab
-  const LOCK_KEY = 'sar-align-lock';   // localStorage: only one alignment tab works at a time
+  const QUEUE_KEY = 'sar-align-queue';  // sessionStorage: printouts matched to an RO, waiting to be added (survives opening the RO)
+  const MSGS_KEY = 'sar-align-msgs';    // sessionStorage: messages still to show (survive the page change)
 
   const T = (e) => (e ? (e.innerText || e.textContent || '') : '').replace(/\s+/g, ' ').trim();
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -2079,71 +2076,51 @@ SAR_TOOLKIT.run('alignment', function () {
     while (Date.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch {} await sleep(step); }
     return null;
   }
-  const gm = (o) => new Promise((res) => GM_xmlhttpRequest({ timeout: 20000, ...o, onload: res, onerror: () => res(null), ontimeout: () => res(null) }));
-  async function helper(path, type) {
-    const r = await gm({ method: 'GET', url: HELPER + path, responseType: type || 'text' });
-    if (!r || r.status !== 200) return null;
-    if (type === 'arraybuffer') return r.response;
-    try { return JSON.parse(r.responseText); } catch { return null; }
-  }
   async function api(path) {
     const r = await fetch(path, { credentials: 'include', headers: { Accept: 'application/json' } });
     if (!r.ok) throw new Error(`Tekmetric answered ${r.status}`);
     return r.json();
   }
+  const ss = {
+    get: (k, d) => { try { return JSON.parse(sessionStorage.getItem(k)) ?? d; } catch { return d; } },
+    set: (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+  };
 
-  // ================= MESSAGES ON THE TV (every Tekmetric tab) =================
+  if (!SHOPS.includes(shopId())) return;
+
+  // ================= MESSAGES =================
+  const css = document.createElement('style');
+  css.textContent = `
+    #jal-btn .go { border: 0; border-radius: 10px; padding: 10px 14px; font: 700 14px Inter, Roboto, sans-serif; color: #fff; background: #6a1b9a; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
+    #jal-btn .go:disabled { background: #9e9e9e; cursor: wait; }
+    #jal-msgs { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 2147483646; display: flex; flex-direction: column; gap: 8px; max-width: 80vw; }
+    #jal-msgs > div { font: 600 20px/1.3 Inter, Roboto, Arial, sans-serif; color: #fff; padding: 12px 20px; border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.35); cursor: pointer; }
+    #jal-msgs .ok { background: #2e7d32; } #jal-msgs .alert { background: #c62828; } #jal-msgs .busy { background: #37474f; cursor: default; }
+    #jal-msgs small { display: block; font: 400 14px Arial, sans-serif; margin-top: 4px; opacity: .9; }`;
+  document.head.appendChild(css);
+  function msgBox() {
+    let box = document.getElementById('jal-msgs');
+    if (!box) { box = document.createElement('div'); box.id = 'jal-msgs'; document.body.appendChild(box); }
+    return box;
+  }
   function showMsg(m) {
-    if (!m || !m.text) return;
-    const age = Date.now() - (m.ts || 0);
-    const life = m.kind === 'ok' ? 2 * 60000 : 30 * 60000;
-    if (age > life) return;
-    let box = document.getElementById('sar-align-msgs');
-    if (!box) {
-      box = document.createElement('div');
-      box.id = 'sar-align-msgs';
-      box.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:2147483646;display:flex;flex-direction:column;gap:8px;max-width:80vw';
-      document.body.appendChild(box);
-    }
-    if (box.querySelector(`[data-id="${m.id}"]`)) return;
     const el = document.createElement('div');
-    el.dataset.id = m.id;
-    el.style.cssText = `font:600 26px/1.3 Arial,sans-serif;color:#fff;padding:14px 22px;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.35);cursor:pointer;background:${m.kind === 'ok' ? '#2e7d32' : '#c62828'}`;
-    el.innerHTML = (m.kind === 'ok' ? '✔ ' : '⚠ ') + esc(m.text) + (m.kind === 'ok' ? '' : '<div style="font:400 15px Arial;margin-top:4px;opacity:.9">Nothing was attached — add it by hand. Click to close.</div>');
+    el.className = m.kind;
+    el.dataset.text = m.text;
+    el.innerHTML = (m.kind === 'ok' ? '✔ ' : '⚠ ') + esc(m.text) + (m.kind === 'ok' ? '' : '<small>Nothing was attached — add it by hand. Click to close.</small>');
     el.title = 'Click to close';
     el.addEventListener('click', () => el.remove());
-    box.appendChild(el);
-    while (box.children.length > 3) box.firstElementChild.remove();   // keep the TV readable: newest 3 only
-    setTimeout(() => el.remove(), life - age);
+    msgBox().appendChild(el);
+    if (m.kind === 'ok') setTimeout(() => el.remove(), 60000);   // green goes away by itself; red stays until clicked
   }
-  function announce(kind, text) {
-    const m = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), kind, text, ts: Date.now() };
-    try { localStorage.setItem(MSG_KEY, JSON.stringify(m)); } catch {}
-    showMsg(m);   // the storage event only reaches the OTHER tabs
+  function say(kind, text) { showMsg({ kind, text }); }   // go() carries the messages over to the next page
+  function flushSaved() { const ms = ss.get(MSGS_KEY, []); sessionStorage.removeItem(MSGS_KEY); ms.forEach(showMsg); }
+  let busyEl = null;
+  function busy(text) {
+    if (!text) { if (busyEl) busyEl.remove(); busyEl = null; return; }
+    if (!busyEl) { busyEl = document.createElement('div'); busyEl.className = 'busy'; msgBox().prepend(busyEl); }
+    busyEl.textContent = '📐 ' + text;
   }
-  window.addEventListener('storage', (e) => { if (e.key === MSG_KEY && e.newValue) { try { showMsg(JSON.parse(e.newValue)); } catch {} } });
-  try { showMsg(JSON.parse(localStorage.getItem(MSG_KEY) || 'null')); } catch {}
-
-  // ================= WHICH TAB DOES THE WORK =================
-  if (/#alignment-tab\b/.test(location.href)) sessionStorage.setItem(TAB_KEY, '1');
-  GM_registerMenuCommand('Make this tab the alignment tab', () => { sessionStorage.setItem(TAB_KEY, '1'); location.reload(); });
-  GM_registerMenuCommand('Stop using this tab for alignments', () => { sessionStorage.removeItem(TAB_KEY); sessionStorage.removeItem(JOB_KEY); location.reload(); });
-  if (sessionStorage.getItem(TAB_KEY) !== '1' || !SHOPS.includes(shopId())) return;
-
-  const tabId = sessionStorage.getItem('sar-align-tabid') || (Date.now() + '-' + Math.random().toString(36).slice(2, 7));
-  sessionStorage.setItem('sar-align-tabid', tabId);
-  function haveLock() {
-    let l = null; try { l = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null'); } catch {}
-    if (l && l.id !== tabId && Date.now() - l.ts < 60000) return false;
-    localStorage.setItem(LOCK_KEY, JSON.stringify({ id: tabId, ts: Date.now() }));
-    return true;
-  }
-
-  const tag = document.createElement('div');
-  tag.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:2147483645;font:12px Arial,sans-serif;background:#37474f;color:#fff;padding:5px 9px;border-radius:6px;opacity:.85';
-  const setTag = (t) => { tag.textContent = '📐 Alignment tab — ' + t; };
-  setTag('starting…');
-  document.body.appendChild(tag);
 
   // ================= READ THE PRINTOUT =================
   async function pdfLines(buf) {
@@ -2320,87 +2297,183 @@ SAR_TOOLKIT.run('alignment', function () {
     }
     const save = [...dlg.querySelectorAll('button')].find((b) => T(b) === 'Save');
     await until(() => save && !save.disabled, 30000);   // waits for the upload to finish
-    if (!save || save.disabled) return { ok: false, msg: 'Save never became clickable — the concern box is still open on the alignment tab' };
+    if (!save || save.disabled) return { ok: false, msg: 'Save never became clickable — the concern box is still open' };
     save.click();
     const closed = await until(() => !dlg.isConnected || !dlg.offsetParent, 30000);
-    return closed ? { ok: true, msg: 'added' } : { ok: false, msg: 'the concern box is still open on the alignment tab — check it and click Save' };
+    return closed ? { ok: true, msg: 'added' } : { ok: false, msg: 'the concern box is still open — check it and click Save' };
   }
+
 
   // ================= THE WORK =================
-  const boardUrl = () => `/admin/shop/${shopId()}/repair-orders`;
-  const done = (name, result, note) => helper(`/done?name=${enc(name)}&result=${result}&note=${enc(note || '')}`);
+  const roUrl = (id) => `/admin/shop/${shopId()}/repair-orders/${id}`;
+  const onRo = (id) => new RegExp(`/repair-orders/${id}(/|$)`).test(location.pathname);
   const short = (v) => String(v || '').split(' ').slice(0, 3).join(' ');   // "2009 Subaru Forester"
-
-  async function processFile(name) {
-    setTag('reading ' + name);
-    const buf = await helper('/file?name=' + enc(name), 'arraybuffer');
-    if (!buf) return;   // gone already / helper busy: try again next round
-    let d;
-    try { d = parseAlignmentText(await pdfLines(buf)); } catch (e) { d = { ok: false, error: 'the PDF could not be opened' }; }
-    if (!d.ok) { announce('alert', `Alignment printout could not be read: ${d.error}.`); await done(name, 'problem', d.error); return; }
-    let found;
-    try { found = await findRO(d); } catch (e) { found = { ok: false, msg: `Tekmetric search failed (${e.message})`, retry: true }; }
-    if (!found.ok) {
-      if (found.retry) { setTag('Tekmetric search failed — will retry'); return; }
-      announce('alert', `Alignment for ${d.vehicle || 'a vehicle'}: ${found.msg}.`);
-      await done(name, 'problem', found.msg);
-      return;
-    }
-    const concern = `${CONCERN_TITLE}${d.date ? ` (${d.date})` : ''}\n${describeAlignment(d)}`;
-    sessionStorage.setItem(JOB_KEY, JSON.stringify({ name, concern, dupKey: concern.split('\n')[0], roId: found.roId, roNumber: found.roNumber, vehicle: found.vehicle, tries: 0 }));
-    setTag(`opening RO ${found.roNumber}`);
-    location.href = `/admin/shop/${shopId()}/repair-orders/${found.roId}`;
+  const toB64 = (buf) => { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
+  const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  // open another page, keeping the messages that are on screen
+  function go(url) {
+    const keep = [...msgBox().children].filter((e) => !e.classList.contains('busy'))
+      .map((e) => ({ kind: e.classList.contains('ok') ? 'ok' : 'alert', text: e.dataset.text }));
+    ss.set(MSGS_KEY, keep);
+    location.href = url;
   }
 
-  async function finishJob(job) {
-    job.tries = (job.tries || 0) + 1;
-    sessionStorage.setItem(JOB_KEY, JSON.stringify(job));
-    const finishUp = async (kind, text, result, note) => {
-      sessionStorage.removeItem(JOB_KEY);
-      announce(kind, text);
-      await done(job.name, result, note);
-      await sleep(3000);
-      location.href = boardUrl();
-    };
-    if (job.tries > 2) return finishUp('alert', `Alignment for RO ${job.roNumber} (${short(job.vehicle)}) could not be added after 2 tries.`, 'problem', 'gave up after 2 tries');
-    setTag(`adding to RO ${job.roNumber}`);
-    if (!new RegExp(`/repair-orders/${job.roId}\\b`).test(location.pathname)) { location.href = `/admin/shop/${shopId()}/repair-orders/${job.roId}`; return; }
-    await until(() => document.querySelector('[role=tab]'), 30000);
-    await sleep(1500);
-    const buf = await helper('/file?name=' + enc(job.name), 'arraybuffer');
-    if (!buf) return finishUp('alert', `Alignment for RO ${job.roNumber}: the PDF is no longer in the inbox.`, 'problem', 'pdf missing');
-    const res = await addConcern({ concern: job.concern, dupKey: job.dupKey, files: [new File([buf], job.name.replace(/^\d+_/, ''), { type: 'application/pdf' })] });
-    if (res.ok) return finishUp('ok', `Alignment ${res.existed ? 'was already on' : 'added to'} RO ${job.roNumber} – ${short(job.vehicle)}`, 'ok', `RO ${job.roNumber}`);
-    if (/still open/.test(res.msg)) {   // don't leave the page with a half-filled box: show it and stop here
-      sessionStorage.removeItem(JOB_KEY);
-      paused = true;
-      setTag('PAUSED — finish the open concern box, then reload this tab');
-      announce('alert', `Alignment for RO ${job.roNumber}: ${res.msg}.`);
-      await done(job.name, 'problem', res.msg);
-      return;
-    }
-    return finishUp('alert', `Alignment for RO ${job.roNumber} (${short(job.vehicle)}): ${res.msg}.`, 'problem', res.msg);
-  }
-
-  let busy = false, paused = false;
-  async function tick() {
-    if (busy || paused) return;
-    if (!haveLock()) { setTag('another tab is the alignment tab'); return; }
-    busy = true;
+  // 1) read each picked PDF and find its RO (nothing is changed yet)
+  async function pickFiles(files) {
+    btn.disabled = true;
+    const jobs = [];
     try {
-      const job = (() => { try { return JSON.parse(sessionStorage.getItem(JOB_KEY) || 'null'); } catch { return null; } })();
-      if (job) { await finishJob(job); return; }
-      const l = await helper('/list');
-      if (!l) { setTag('can’t reach the helper on this computer (tv-alignment-helper.ps1)'); return; }
-      const files = (l.files || []).map((f) => f.name);
-      if (!files.length) { setTag('waiting for printouts'); return; }
-      await processFile(files[0]);   // one at a time; the page changes to the RO
-    } catch (e) {
-      setTag('error: ' + e.message);
-    } finally { busy = false; }
+      for (const f of files) {
+        if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') { say('alert', `${f.name} is not a PDF.`); continue; }
+        busy(`reading ${f.name}…`);
+        const buf = await f.arrayBuffer();
+        let d;
+        try { d = parseAlignmentText(await pdfLines(buf.slice(0))); } catch (e) { d = { ok: false, error: 'the PDF could not be opened' }; }
+        if (!d.ok) { say('alert', `${f.name}: ${d.error}.`); continue; }
+        busy(`finding the open RO for the ${d.vehicle || d.vin}…`);
+        let found;
+        try { found = await findRO(d); } catch (e) { found = { ok: false, msg: `the Tekmetric search failed (${e.message}) — try again` }; }
+        if (!found.ok) { say('alert', `Alignment for ${d.vehicle || 'a vehicle'}: ${found.msg}.`); continue; }
+        const concern = `${CONCERN_TITLE}${d.date ? ` (${d.date})` : ''}\n${describeAlignment(d)}`;
+        jobs.push({ name: f.name, b64: toB64(buf), concern, dupKey: concern.split('\n')[0], roId: found.roId, roNumber: found.roNumber, vehicle: found.vehicle, tries: 0 });
+      }
+    } finally { busy(''); btn.disabled = false; }
+    if (!jobs.length) return;
+    if (!ss.set(QUEUE_KEY, [...ss.get(QUEUE_KEY, []), ...jobs])) { say('alert', 'Too many printouts at once — pick 3 or fewer and try again.'); return; }
+    run();
   }
-  setTimeout(tick, 4000);
-  setInterval(tick, POLL_MS);
+
+  // 2) open each RO and add the concern, one printout at a time
+  let running = false;
+  async function run() {
+    if (running) return;
+    const q = ss.get(QUEUE_KEY, []);
+    if (!q.length) return;
+    const job = q[0];
+    if (!onRo(job.roId)) { busy(`opening RO ${job.roNumber}…`); go(roUrl(job.roId)); return; }
+    running = true; btn.disabled = true;
+    job.tries = (job.tries || 0) + 1;
+    ss.set(QUEUE_KEY, q);
+    const next = (kind, text) => { q.shift(); ss.set(QUEUE_KEY, q); say(kind, text); };
+    try {
+      if (job.tries > 2) next('alert', `Alignment for RO ${job.roNumber} (${short(job.vehicle)}) could not be added after 2 tries.`);
+      else {
+        busy(`adding the alignment to RO ${job.roNumber}… don't click anything`);
+        await until(() => document.querySelector('[role=tab]'), 30000);
+        await sleep(1500);
+        const res = await addConcern({ concern: job.concern, dupKey: job.dupKey, files: [new File([fromB64(job.b64)], job.name, { type: 'application/pdf' })] });
+        busy('');
+        if (res.ok) next('ok', `Alignment ${res.existed ? 'was already on' : 'added to'} RO ${job.roNumber} – ${short(job.vehicle)}`);
+        else if (/still open/.test(res.msg)) {   // don't leave the page with a half-filled box: stop here
+          const left = q.length - 1;
+          sessionStorage.removeItem(QUEUE_KEY);
+          say('alert', `RO ${job.roNumber}: ${res.msg}.${left ? ` The other ${left} printout(s) were not added — pick them again after.` : ''}`);
+          return;
+        } else next('alert', `Alignment for RO ${job.roNumber} (${short(job.vehicle)}): ${res.msg}.`);
+      }
+    } finally { busy(''); running = false; btn.disabled = false; }
+    if (q.length) { await sleep(2000); run(); }
+  }
+
+  // ---------- the button ----------
+  const wrap = document.createElement('div');
+  wrap.id = 'jal-btn';
+  wrap.innerHTML = '<button class="go" title="Pick the WinAlign printout (PDF) to add to the vehicle\'s open RO">📐 Alignment</button>'
+    + '<input type="file" accept="application/pdf,.pdf" multiple style="display:none">';
+  const btn = wrap.querySelector('.go'), input = wrap.querySelector('input');
+  btn.onclick = () => { input.value = ''; input.click(); };
+  input.onchange = () => { const fs = [...input.files]; if (fs.length) pickFiles(fs); };
+  sarDock(wrap, 6);
+
+  flushSaved();
+  if (ss.get(QUEUE_KEY, []).length) setTimeout(run, 1500);
+
+  // ===== Shared tool dock (v1) — the SAME block is in every Spraggins Tekmetric script; whichever loads first builds it. =====
+  // All the floating buttons (History Checkover, Measurements, BG LPP, Tires, Review, Oil Sticker) sit stacked in one box,
+  // in a fixed order, so they can never land on top of each other. Drag the box by "⠿ Tools" (it remembers the corner
+  // you put it in, so a different window size can't throw it off-screen), double-click "⠿ Tools" to put it back
+  // bottom-left, and click – / + to minimize or show the buttons (remembered on this computer).
+  function sarDock(el, order) {
+    let d = document.getElementById('sar-dock');
+    if (!d) {
+      const KEY = 'sar-dock-pos', MIN = 'sar-dock-min', DEF = { h: 'left', x: 18, v: 'bottom', y: 18 };
+      const st = document.createElement('style');
+      st.textContent = `
+        #sar-dock { position: fixed; z-index: 1200; display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 12px;
+          background: rgba(255,255,255,.94); box-shadow: 0 3px 14px rgba(0,0,0,.28); font: 700 12px Inter, Roboto, sans-serif; }
+        #sar-dock.empty { display: none !important; }
+        #sar-dock .sar-bar { display: flex; align-items: center; gap: 4px; color: #455a64; user-select: none; }
+        #sar-dock .sar-grip { flex: 1; cursor: grab; padding: 3px 6px; letter-spacing: .5px; touch-action: none; white-space: nowrap; }
+        #sar-dock.drag { opacity: .85; } #sar-dock.drag .sar-grip { cursor: grabbing; }
+        #sar-dock .sar-min { border: 0; border-radius: 6px; background: #eceff1; color: #37474f; font: 700 15px/1 sans-serif;
+          width: 26px; height: 22px; padding: 0; cursor: pointer; box-shadow: none; }
+        #sar-dock .sar-items { display: flex; flex-direction: column; gap: 6px; }
+        #sar-dock.min .sar-items { display: none; }
+        #sar-dock .sar-items > * { position: static !important; inset: auto !important; transform: none !important; display: flex; flex-direction: column; gap: 6px; }
+        #sar-dock .sar-items .grip { display: none !important; }
+        #sar-dock .sar-items button { width: 100%; text-align: left; white-space: nowrap; }`;
+      document.head.appendChild(st);
+      d = document.createElement('div');
+      d.id = 'sar-dock';
+      d.className = 'empty';
+      d.innerHTML = '<div class="sar-bar"><span class="sar-grip" title="Drag to move · double-click to put back">⠿ Tools</span>'
+        + '<button class="sar-min" title="Minimize">–</button></div><div class="sar-items"></div>';
+      document.body.appendChild(d);
+      const items = d.querySelector('.sar-items'), grip = d.querySelector('.sar-grip'), minB = d.querySelector('.sar-min');
+      let pos = { ...DEF };
+      try { pos = { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
+      // pos = which corner + distance from it; clamped every time so the box always stays fully on screen
+      const apply = () => {
+        const r = d.getBoundingClientRect();
+        const x = Math.max(4, Math.min(innerWidth - r.width - 4, pos.x)), y = Math.max(4, Math.min(innerHeight - r.height - 4, pos.y));
+        Object.assign(d.style, { left: 'auto', right: 'auto', top: 'auto', bottom: 'auto' });
+        d.style[pos.h === 'right' ? 'right' : 'left'] = x + 'px';
+        d.style[pos.v === 'top' ? 'top' : 'bottom'] = y + 'px';
+      };
+      const fromRect = (L, T, w, h) => {
+        const hs = L + w / 2 < innerWidth / 2 ? 'left' : 'right', vs = T + h / 2 < innerHeight / 2 ? 'top' : 'bottom';
+        return { h: hs, x: Math.round(hs === 'left' ? L : innerWidth - L - w), v: vs, y: Math.round(vs === 'top' ? T : innerHeight - T - h) };
+      };
+      const setMin = (m, save) => {
+        d.classList.toggle('min', m);
+        minB.textContent = m ? '+' : '–';
+        minB.title = m ? 'Show the buttons' : 'Minimize';
+        if (save) try { localStorage.setItem(MIN, m ? '1' : ''); } catch {}
+        apply();
+      };
+      let m0 = false; try { m0 = localStorage.getItem(MIN) === '1'; } catch {}
+      setMin(m0, false);
+      minB.onclick = () => setMin(!d.classList.contains('min'), true);
+      grip.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        const r = d.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+        grip.setPointerCapture(e.pointerId);
+        d.classList.add('drag');
+        const mv = (ev) => { pos = fromRect(ev.clientX - dx, ev.clientY - dy, r.width, r.height); apply(); };
+        const up = () => {
+          grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up);
+          d.classList.remove('drag');
+          const b = d.getBoundingClientRect(); pos = fromRect(b.left, b.top, b.width, b.height);
+          try { localStorage.setItem(KEY, JSON.stringify(pos)); } catch {}
+        };
+        grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+      });
+      grip.addEventListener('dblclick', () => { pos = { ...DEF }; try { localStorage.removeItem(KEY); } catch {} apply(); });
+      addEventListener('resize', apply);
+      // hide the whole box when none of its buttons apply to this page; re-clamp as buttons come and go
+      setInterval(() => {
+        const any = [...items.children].some((c) => c.style.display !== 'none' && getComputedStyle(c).display !== 'none');
+        d.classList.toggle('empty', !any);
+        if (any) apply();
+      }, 400);
+      // the old one-button-at-a-time positions are no longer used
+      try { ['jih-btns-pos', 'jlpp-btn-pos', 'jtl-btn-pos', 'jrr-btn-pos', 'jos-btn-pos'].forEach((k) => localStorage.removeItem(k)); } catch {}
+    }
+    el.style.order = order;
+    d.querySelector('.sar-items').appendChild(el);
+  }
+  // ===== end shared tool dock =====
 })();
 });
 

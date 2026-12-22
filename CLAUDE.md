@@ -27,7 +27,7 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 6. Floating buttons go in the shared **"⠿ Tools" dock** (`#sar-dock`), never their own `position: fixed` spot.
    Every button script carries the same `sarDock(el, order)` block (between `// ===== Shared tool dock` and
    `// ===== end shared tool dock =====`, near the end); whichever script loads first builds the dock. Order top→bottom:
-   1 Inspection Helper (History Checkover + Measurements), 2 BG LPP, 3 Tires, 4 Review, 5 Oil Sticker.
+   1 Inspection Helper (History Checkover + Measurements), 2 BG LPP, 3 Tires, 4 Review, 5 Oil Sticker, 6 Alignment.
    The dock starts bottom-left, drags by "⠿ Tools" (saved as corner + offset in `sar-dock-pos`, clamped on screen),
    double-click resets it, and – / + minimizes it (`sar-dock-min`). It hides itself when none of its buttons are showing.
    If you change the dock block, change it the same way in every script and raise each `@version`.
@@ -60,15 +60,15 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 | tekmetric-review-request | "⭐ Review" types a thank-you + Google review link into the RO Chat (advisor presses Send) | advisor PCs |
 | tekmetric-tire-lookup | "🛞 Tires" copies the tire size and opens U.S. AutoForce + NTW (GM_openInTab) | advisor PCs |
 | tekmetric-bg-lpp | "🛡 BG LPP" fills the BG LPP Active Delivery Sheet PDF (pdf-lib) from today's BG jobs, saves it as a Customer Concern with the PDF as media, shows "coming due" next visit | advisor PCs |
-| tekmetric-alignment | Hunter alignment PDF → new Customer Concern "Alignment results (date)" + description + PDF on the vehicle's one open RO (VIN match) | TV PC only (second "alignment tab") |
+| tekmetric-alignment | Hunter alignment PDF → new Customer Concern "Alignment results (date)" + description + PDF on the vehicle's one open RO (VIN match) | Hunter alignment PC ("📐 Alignment" dock button, order 6) |
 
-## Alignment results (tekmetric-alignment + `alignment/`)
-- Flow: Hunter PC prints the WinAlign "ExpressAlign" Before/Current page to PDF in `C:\Alignments` → `alignment/Send alignment to Tekmetric.bat`
-  copies every PDF there to `\\<TV PC>\AlignInbox` (moves originals to `C:\Alignments\Sent`) → `alignment/tv-alignment-helper.ps1` on the TV PC
-  serves `C:\AlignInbox` on `http://127.0.0.1:8770` (`/list`, `/file?name=`, `/done?name=&result=ok|problem&note=` → `Done\` / `Problem\`, log `helper.log`)
-  → the userscript, in a tab marked with `#alignment-tab` (sessionStorage `sar-align-tab`), reads the PDF with pdf.js (main-thread worker via the
-  second @require), finds the RO, navigates there and adds the concern (same addConcern steps as BG LPP). Messages go to every Tekmetric tab via
-  localStorage `sar-align-msg` (so the TV tab shows them).
+## Alignment results (tekmetric-alignment)
+- Flow (v2.0, owner's choice 12/22 after the shared-folder version kept failing to connect): everything runs on the Hunter PC in Chrome.
+  WinAlign prints the "ExpressAlign" Before/Current page to PDF in `C:\Alignments` → tech clicks "📐 Alignment" and picks the PDF(s) →
+  pdf.js (main-thread worker via the second @require) → parse → find RO (nothing changed yet) → matched printouts go in sessionStorage
+  `sar-align-queue` (PDF as base64) → navigate to each RO and add the concern (same addConcern steps as BG LPP, dedupe on the first line).
+  On-screen messages survive the page change via sessionStorage `sar-align-msgs`. `alignment/Remove old alignment setup.bat` undoes v1.0
+  (AlignInbox share, 127.0.0.1:8770 helper, startup shortcut, send button). Don't bring back the network design.
 - PDF text order: per section ("Before Measurements" / "Current Measurements") 14 gauges, each = 2 spec limits (or `.....`) + reading:
   LF camber, caster, toe; RF camber, caster, toe; front total toe; steer ahead; LR camber, toe; RR camber, toe; rear total toe; thrust.
   The `R000346` in the corner is WinAlign's record number, NOT the Tekmetric RO.

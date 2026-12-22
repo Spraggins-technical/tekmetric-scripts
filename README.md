@@ -16,7 +16,8 @@ Once a script is installed from a link below, it **updates itself** from here (T
 |---|---|
 | **Advisor** | Follow Up, Review, Tires, BG LPP, Oil Sticker – send button, Advisor Nudges, Tech Board Hours |
 | **Tech** | Inspection Helper, Oil Sticker – send button |
-| **TV PC** | TV Mode, Oil Sticker – PRINTER (only the PC with the DYMO), Alignment results |
+| **TV PC** | TV Mode, Oil Sticker – PRINTER (only the PC with the DYMO) |
+| **Hunter PC** | Alignment button |
 | **Announcer PC** | New Vehicle Announcer, Sheet Announcer |
 | **Payroll** | Payroll Tally |
 
@@ -52,7 +53,7 @@ To change it later: Tampermonkey icon → **Toolkit settings**. The choice is sa
 | **Ask for a Review** — "⭐ Review" button on the RO types a thank-you + Google review link into the Chat (advisor presses Send) (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-review-request.user.js) |
 | **Tire Lookup** — "🛞 Tires" button on the RO: copies the tire size and opens U.S. AutoForce / NTW (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-tire-lookup.user.js) |
 | **BG LPP Sheet** — "🛡 BG LPP" button fills in the BG LPP Active Delivery Sheet (gas/diesel) from today's BG jobs, ready to print, and shows what's coming due next visit (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-bg-lpp.user.js) |
-| **Alignment Results** — adds each Hunter alignment printout to the vehicle's open RO as a Customer Concern "Alignment results" with a plain-English description and the PDF (see the setup below) | ONLY the TV computer | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-alignment.user.js) |
+| **Alignment Results** — "📐 Alignment" button: pick the Hunter alignment printout (PDF) and it is added to the vehicle's open RO as a Customer Concern "Alignment results" with a plain-English description and the PDF (see below) | The Hunter alignment computer | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-alignment.user.js) |
 
 Notes
 - BG LPP Sheet uses the blank BG sheets in the `bg` folder of this repository — don't rename or delete them.
@@ -63,57 +64,24 @@ Notes
 
 ## Alignment results: Hunter machine → Tekmetric
 
-After an alignment, the tech sends the printout from the Hunter computer. The TV computer finds the vehicle's open RO by VIN and adds a new Customer Concern called **"Alignment results (date)"**. The concern holds a plain-English write-up for the client, with the PDF attached. The TV then shows **"✔ Alignment added to RO 42514 – 2009 Subaru Forester"**.
-
-The TV computer never guesses. If anything is unclear, it shows a **red alert** on the TV and attaches nothing:
-- no VIN on the printout
-- no open RO for that vehicle
-- more than one open RO for that vehicle
-- the RO is posted
-
-When that happens, add the PDF by hand. You'll find it in `C:\AlignInbox\Problem` on the TV computer.
-
-### TV computer (one time)
-
-> **Shortcut:** put [`alignment/Setup TV PC for alignments.bat`](alignment/Setup%20TV%20PC%20for%20alignments.bat) and `tv-alignment-helper.ps1` in the same folder, for example on a USB drive. Double-click the .bat on the TV computer and click **Yes** when Windows asks. It does steps 1–4 and shows the computer's name. Then do steps 5–7 by hand.
-
-1. **Make the inbox folder and share it.**
-   - Create the folder `C:\AlignInbox`.
-   - Right-click it → **Properties** → **Sharing** → **Advanced Sharing** → tick **Share this folder**, and set the share name to `AlignInbox`.
-   - Click **Permissions**, give **Everyone** **Change**, then click **OK** twice.
-2. **Copy the helper.** Make the folder `C:\Spraggins`. Save [`alignment/tv-alignment-helper.ps1`](alignment/tv-alignment-helper.ps1) into it: open the file on GitHub, click **Download raw file**, then move it there.
-3. **Start the helper with Windows.**
-   - Press **Win + R**, type `shell:startup` and press Enter.
-   - Right-click in that folder → **New → Shortcut**, and paste this as the location:
-     `powershell.exe -WindowStyle Hidden -ExecutionPolicy Bypass -File "C:\Spraggins\tv-alignment-helper.ps1"`
-   - Name it **Alignment helper**, then double-click it once to start it now.
-4. **Check the helper is running.** In Chrome, open `http://127.0.0.1:8770/ping`. It should say `"ok":true`.
-5. **Turn on the Tampermonkey script.** Either go to **Toolkit settings** and tick **Alignment results (TV PC only)** (it's in the **TV PC** preset), or use the separate **Alignment Results** install link above.
-6. **Open the alignment tab.** Open a **second** Chrome tab at `https://shop.tekmetric.com/admin/shop/10130/repair-orders#alignment-tab` (for Tyler, use `12649` instead of `10130`).
-   - Leave it open behind the TV tab.
-   - A small gray tag in its bottom-right corner should say **"📐 Alignment tab — waiting for printouts"**.
-   - Never use this tab for anything else. It opens ROs by itself.
-7. **Keep Chrome from putting the tab to sleep.** Go to `chrome://settings/performance` → **Always keep these sites active** → **Add** → `shop.tekmetric.com`.
-8. **Write down the TV computer's name.** It's under **Settings → System → About → Device name**. You'll need it on the Hunter computer.
+Everything happens on the Hunter computer. There's no shared folder, helper or TV computer involved.
 
 ### Hunter / WinAlign computer (one time)
 
-> **Shortcut:** set up the TV computer first. Then put [`alignment/Setup Hunter PC for alignments.bat`](alignment/Setup%20Hunter%20PC%20for%20alignments.bat) and `Send alignment to Tekmetric.bat` in the same folder, for example on a USB drive. Double-click the setup on the Hunter computer and type the TV computer's name. It does steps 1–5 and doesn't need administrator rights.
-
-1. **Make the save folder.** Create the folder `C:\Alignments`.
-2. **Copy the send button.** Save [`alignment/Send alignment to Tekmetric.bat`](alignment/Send%20alignment%20to%20Tekmetric.bat) into `C:\Spraggins`.
-3. **Point it at the TV computer.**
-   - Right-click the file → **Edit**.
-   - In the line `set "DEST=\\TV-PC\AlignInbox"`, change `TV-PC` to the TV computer's name.
-   - Save and close.
-4. **Put the button on the desktop.** Right-click the file → **Show more options** → **Send to → Desktop (create shortcut)**.
-5. **Test the connection.** In File Explorer, type `\\<TV computer name>\AlignInbox` in the address bar. It should open the folder.
+1. Do **First time on a computer** (above) on the Hunter computer: Tampermonkey, then Developer mode.
+2. Install the **Spraggins Toolkit**. In **Toolkit settings**, pick the **Hunter PC** preset (or tick **Alignment button (Hunter PC)**), then click **Save and reload**. You can also install the separate **Alignment Results** script from the table above instead.
+3. Sign in to Tekmetric in Chrome on that computer and leave it open. The **⠿ Tools** box shows a purple **📐 Alignment** button on every Tekmetric page.
+4. Make the folder `C:\Alignments`.
 
 ### Every alignment
 
 1. In WinAlign, print the **Before / Current Measurements** page. Choose **Microsoft Print to PDF** and save it in `C:\Alignments`. Any file name is fine.
-2. Double-click **Send alignment to Tekmetric** on the desktop.
-3. Within about a minute, the TV shows **✔ Alignment added to RO …** in green, or a red alert explaining why it didn't.
+2. In Tekmetric, click **📐 Alignment** and pick the PDF. You can pick more than one.
+3. The script reads the VIN, finds the vehicle's open RO, and opens it. It adds a Customer Concern **"Alignment results (date)"** with the description and the PDF attached, then shows **✔ Alignment added to RO …** in green.
+   - It never guesses. If there's no VIN, no open RO, more than one open RO, or the RO is posted, it shows a **red message** and attaches nothing. Add that one by hand.
+   - Picking the same PDF again is safe. It sees the concern is already there and doesn't add it twice.
+
+> Used the old version (shared folder + "Send alignment" button)? Run [`alignment/Remove old alignment setup.bat`](alignment/Remove%20old%20alignment%20setup.bat) on each computer where you ran a setup. It removes the share, the helper and the old desktop button.
 
 ## Updating a script (admin)
 
