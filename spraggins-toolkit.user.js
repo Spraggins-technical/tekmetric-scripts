@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Spraggins Toolkit (all Tekmetric add-ons in one)
 // @namespace     spraggins-auto-repair
-// @version       1.6
+// @version       1.7
 // @description   Every Spraggins Tekmetric add-on in one script. Tampermonkey icon -> "Toolkit settings" to tick which ones this computer uses (Advisor, Tech, TV PC, Announcer PC, Payroll presets).
 // @match         https://shop.tekmetric.com/*
 // @match         https://shop.usautoforce.com/*
@@ -41,7 +41,8 @@
   - 1.0  First version: all 13 scripts in one, with "Toolkit settings" and role presets.
   - 1.2  Added "Alignment results (TV PC only)" (also in the TV PC preset).
   - 1.4  Alignment is now a "📐 Alignment" button on the Hunter PC (new "Hunter PC" preset; no longer in TV PC).
-  - 1.5  Added "Tire to Estimate" (Advisor preset).
+  - 1.5  Added "Tire to Estimate" (Advisor preset).
+  - 1.7  "Tire to Estimate" turns on by itself wherever "Tires" is ticked.
   - later versions: rebuilt from the separate scripts (see each section's "from ... vX" line).
 */
 
@@ -52,7 +53,7 @@ const SAR_TOOLKIT = (function () {
     { id: 'followup', name: 'Follow Up', where: 'admin' },
     { id: 'review', name: 'Review', where: 'admin' },
     { id: 'tires', name: 'Tires', where: 'tires' },
-    { id: 'tire2est', name: 'Tire to Estimate', where: 'tires' },
+    { id: 'tire2est', name: 'Tire to Estimate (on with Tires)', where: 'tires', with: 'tires' },
     { id: 'bglpp', name: 'BG LPP', where: 'admin' },
     { id: 'oil', name: 'Oil Sticker – send button (any PC)', where: 'admin' },
     { id: 'printer', name: 'Oil Sticker – PRINTER (DYMO PC only)', where: 'tek' },
@@ -86,7 +87,7 @@ const SAR_TOOLKIT = (function () {
     const f = FEATURES.find((x) => x.id === id);
     if (!f || !top) return false;
     if (f.where === 'tires' && onTireSite) return true;   // only fills the size box when opened from the Tires button
-    if (!ticked.includes(id)) return false;
+    if (!ticked.includes(id) && !(f.with && ticked.includes(f.with))) return false;
     return f.where === 'tek' ? onTek : onAdmin;
   }
 
@@ -119,7 +120,7 @@ const SAR_TOOLKIT = (function () {
       <h2>Spraggins Toolkit</h2>
       <div class="sub">Pick what this computer uses. Saved on this computer only.</div>
       <div class="presets">${PRESETS.map((p, i) => `<button data-p="${i}" title="Tick only: ${p.ids.map((id) => FEATURES.find((f) => f.id === id).name).join(', ')}">${p.name}</button>`).join('')}</div>
-      <div class="list">${FEATURES.map((f) => `<label><input type="checkbox" value="${f.id}"${ticked.includes(f.id) ? ' checked' : ''}> ${f.name}</label>`).join('')}</div>
+      <div class="list">${FEATURES.map((f) => `<label><input type="checkbox" value="${f.id}"${ticked.includes(f.id) || (f.with && ticked.includes(f.with)) ? ' checked' : ''}> ${f.name}</label>`).join('')}</div>
       <div class="note">If this computer still has the old separate script for a ticked feature, remove it in Tampermonkey, or that feature runs twice.</div>
       <div class="row"><button data-a="none">Untick all</button><span><button data-a="cancel">Cancel</button> <button class="go" data-a="save">Save and reload</button></span></div>
     </div>`;
@@ -994,7 +995,7 @@ SAR_TOOLKIT.run('tires', function () {
 });
 
 // #############################################################################################
-// ##  Tire to Estimate  —  from tekmetric-tire-to-estimate.user.js v1.0 (copied unchanged)
+// ##  Tire to Estimate (on with Tires)  —  from tekmetric-tire-to-estimate.user.js v1.0 (copied unchanged)
 // #############################################################################################
 SAR_TOOLKIT.run('tire2est', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).

@@ -16,11 +16,12 @@ $raw  = 'https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 
 # id, file, name shown in settings, where it can run (admin = /admin/shop/ pages, tek = any Tekmetric page, tires = also the tire sites)
+# with = also on whenever that other feature is ticked (so a computer set up before the feature existed gets it)
 $features = @(
   @{ id='followup';   file='tekmetric-follow-up.user.js';             name='Follow Up';             where='admin' },
   @{ id='review';     file='tekmetric-review-request.user.js';        name='Review';                where='admin' },
   @{ id='tires';      file='tekmetric-tire-lookup.user.js';           name='Tires';                 where='tires' },
-  @{ id='tire2est';   file='tekmetric-tire-to-estimate.user.js';      name='Tire to Estimate';      where='tires' },
+  @{ id='tire2est';   file='tekmetric-tire-to-estimate.user.js';      name='Tire to Estimate (on with Tires)'; where='tires'; with='tires' },
   @{ id='bglpp';      file='tekmetric-bg-lpp.user.js';                name='BG LPP';                where='admin' },
   @{ id='oil';        file='tekmetric-oil-sticker.user.js';           name='Oil Sticker – send button (any PC)'; where='admin' },
   @{ id='printer';    file='tekmetric-sticker-printer.user.js';       name='Oil Sticker – PRINTER (DYMO PC only)'; where='tek' },
@@ -81,7 +82,7 @@ foreach ($r in $requires) { [void]$meta.Append((& $pad 'require') + $r + "`n") }
 foreach ($g in $grants)   { [void]$meta.Append((& $pad 'grant')   + $g + "`n") }
 foreach ($c in $connects) { [void]$meta.Append((& $pad 'connect') + $c + "`n") }
 
-$featJs = ($features | ForEach-Object { "    { id: '$($_.id)', name: '$($_.name)', where: '$($_.where)' }" }) -join ",`n"
+$featJs = ($features | ForEach-Object { "    { id: '$($_.id)', name: '$($_.name)', where: '$($_.where)'$(if ($_.with) { ", with: '$($_.with)'" }) }" }) -join ",`n"
 
 $loader = @'
 // ==UserScript==
@@ -113,6 +114,7 @@ __META__// @run-at        document-idle
   - 1.2  Added "Alignment results (TV PC only)" (also in the TV PC preset).
   - 1.4  Alignment is now a "📐 Alignment" button on the Hunter PC (new "Hunter PC" preset; no longer in TV PC).
   - 1.5  Added "Tire to Estimate" (Advisor preset).
+  - 1.7  "Tire to Estimate" turns on by itself wherever "Tires" is ticked.
   - later versions: rebuilt from the separate scripts (see each section's "from ... vX" line).
 */
 
@@ -143,7 +145,7 @@ __FEATURES__
     const f = FEATURES.find((x) => x.id === id);
     if (!f || !top) return false;
     if (f.where === 'tires' && onTireSite) return true;   // only fills the size box when opened from the Tires button
-    if (!ticked.includes(id)) return false;
+    if (!ticked.includes(id) && !(f.with && ticked.includes(f.with))) return false;
     return f.where === 'tek' ? onTek : onAdmin;
   }
 
@@ -176,7 +178,7 @@ __FEATURES__
       <h2>Spraggins Toolkit</h2>
       <div class="sub">Pick what this computer uses. Saved on this computer only.</div>
       <div class="presets">${PRESETS.map((p, i) => `<button data-p="${i}" title="Tick only: ${p.ids.map((id) => FEATURES.find((f) => f.id === id).name).join(', ')}">${p.name}</button>`).join('')}</div>
-      <div class="list">${FEATURES.map((f) => `<label><input type="checkbox" value="${f.id}"${ticked.includes(f.id) ? ' checked' : ''}> ${f.name}</label>`).join('')}</div>
+      <div class="list">${FEATURES.map((f) => `<label><input type="checkbox" value="${f.id}"${ticked.includes(f.id) || (f.with && ticked.includes(f.with)) ? ' checked' : ''}> ${f.name}</label>`).join('')}</div>
       <div class="note">If this computer still has the old separate script for a ticked feature, remove it in Tampermonkey, or that feature runs twice.</div>
       <div class="row"><button data-a="none">Untick all</button><span><button data-a="cancel">Cancel</button> <button class="go" data-a="save">Save and reload</button></span></div>
     </div>`;
