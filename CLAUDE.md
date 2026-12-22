@@ -42,6 +42,7 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
    `powershell -ExecutionPolicy Bypass -File .\build-toolkit.ps1` and commit both files. The build copies each script
    unchanged into its own `SAR_TOOLKIT.run('<id>', …)` section, merges `@grant`/`@connect`/`@require`, and raises the
    toolkit's version. A new script also needs a line in the build's `$features` list and in a preset if it fits.
+   Presets only apply when clicked, so PCs set up earlier won't get a new feature: give it `with='<id>'` to run wherever that feature is ticked.
    Each computer's ticked features are saved in localStorage `sar-toolkit-features`. Change them from the Tampermonkey menu: "Toolkit settings".
 
 ## Scripts
