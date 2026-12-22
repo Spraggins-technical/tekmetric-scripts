@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Spraggins Toolkit (all Tekmetric add-ons in one)
 // @namespace     spraggins-auto-repair
-// @version       1.5
+// @version       1.6
 // @description   Every Spraggins Tekmetric add-on in one script. Tampermonkey icon -> "Toolkit settings" to tick which ones this computer uses (Advisor, Tech, TV PC, Announcer PC, Payroll presets).
 // @match         https://shop.tekmetric.com/*
 // @match         https://shop.usautoforce.com/*
@@ -724,7 +724,7 @@ SAR_TOOLKIT.run('review', function () {
 });
 
 // #############################################################################################
-// ##  Tires  —  from tekmetric-tire-lookup.user.js v1.5 (copied unchanged)
+// ##  Tires  —  from tekmetric-tire-lookup.user.js v1.6 (copied unchanged)
 // #############################################################################################
 SAR_TOOLKIT.run('tires', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
@@ -737,7 +737,8 @@ SAR_TOOLKIT.run('tires', function () {
     or if you looked this vehicle up before. Otherwise type it: 225/65R17, 2256517 or LT265/70R17 all work.
   - Click "U.S. AutoForce", "NTW" or "Both". The size is copied (paste with Ctrl+V) and the site opens in a new tab.
     If the tire site's size/search box can be found, the size is typed into it for you.
-  - You still need to be signed in to each site in this Chrome.
+  - If the site asks you to sign in first, sign in: the size is kept (15 min) and typed in once the search page shows.
+    Let Chrome save the password so signing in is one click.
 */
 
 (function () {
@@ -770,16 +771,26 @@ SAR_TOOLKIT.run('tires', function () {
 
   // ---------- on the tire sites: fill the size box if we came from Tekmetric ----------
   if (/usautoforce\.com|ntw\.com/.test(location.hostname)) {
-    const z = parseSize(decodeURIComponent((location.hash.match(/jtire=([^&]+)/) || [])[1] || ''));
+    // The size rides in the link (#jtire=...). A sign-in page drops it, so it's also kept in this tab's sessionStorage
+    // for 15 minutes and filled in once the search page shows up after you sign in.
+    const KEEP = 'jtl-size-wait';
+    const fromHash = decodeURIComponent((location.hash.match(/jtire=([^&]+)/) || [])[1] || '');
+    if (fromHash) try { sessionStorage.setItem(KEEP, JSON.stringify({ size: fromHash, ts: Date.now() })); } catch {}
+    let kept = null; try { kept = JSON.parse(sessionStorage.getItem(KEEP) || 'null'); } catch {}
+    if (kept && Date.now() - kept.ts > 15 * 60e3) { try { sessionStorage.removeItem(KEEP); } catch {} kept = null; }
+    const z = parseSize(fromHash || (kept && kept.size));
     if (!z) return;
-    const t0 = Date.now();
+    const signIn = () => [...document.querySelectorAll('input[type=password]')].some((i) => i.offsetParent);
+    let t0 = Date.now();
     const iv = setInterval(() => {
+      if (signIn()) { t0 = Date.now(); return; }   // still on the sign-in page: wait, keep the size for the next page
       if (Date.now() - t0 > 20000) return clearInterval(iv);
       const inputs = [...document.querySelectorAll('input[type=text],input[type=search],input:not([type])')].filter((i) => i.offsetParent && !i.value);
       const box = inputs.find((i) => /size|tire/i.test([i.placeholder, i.name, i.id, i.getAttribute('aria-label')].join(' '))) ||
                   inputs.find((i) => /search|keyword|part/i.test([i.placeholder, i.name, i.id, i.getAttribute('aria-label')].join(' ')));
       if (!box) return;
       clearInterval(iv);
+      try { sessionStorage.removeItem(KEEP); } catch {}
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, compact(z));
       box.dispatchEvent(new Event('input', { bubbles: true }));
       box.dispatchEvent(new Event('change', { bubbles: true }));
