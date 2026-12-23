@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Spraggins Toolkit (all Tekmetric add-ons in one)
 // @namespace     spraggins-auto-repair
-// @version       1.10
+// @version       1.11
 // @description   Every Spraggins Tekmetric add-on in one script. Tampermonkey icon -> "Toolkit settings" to tick which ones this computer uses (Advisor, Tech, TV PC, Announcer PC, Payroll presets).
 // @match         https://shop.tekmetric.com/*
 // @match         https://shop.usautoforce.com/*
@@ -6150,7 +6150,7 @@ SAR_TOOLKIT.run('sheetann', function () {
 });
 
 // #############################################################################################
-// ##  RO Status Announcer (Q/C, Finished checking)  —  from tekmetric-status-announcer.user.js v1.0 (copied unchanged)
+// ##  RO Status Announcer (Q/C, Finished checking)  —  from tekmetric-status-announcer.user.js v1.1 (copied unchanged)
 // #############################################################################################
 SAR_TOOLKIT.run('statusann', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
@@ -6167,7 +6167,7 @@ SAR_TOOLKIT.run('statusann', function () {
   - "🔊 RO test" (bottom-right, on the Tech Board / Job Board) plays a sample.
   - Chrome blocks the voice until the page is clicked once. If that happens an orange
     "Click once to turn on announcements" button appears; click it and the missed announcements play.
-  - It is quiet on purpose (one soft tone, hushed voice) for the office. Louder: raise VOICE_VOLUME and CHIME_VOLUME.
+  - It is quiet on purpose (one soft tone, natural voice at low volume) for the office. Louder: raise VOICE_VOLUME and CHIME_VOLUME.
   - Takes turns with the New Vehicle and Sheet Announcers, so they never talk over each other.
   - Read only: it never changes an RO.
 */
@@ -6183,14 +6183,14 @@ SAR_TOOLKIT.run('statusann', function () {
     { re: /finished\s*checking/i,         say: 'Repair order {ro} is finished checking.' },
   ];
   const SAY_DIGITS   = false;  // true = "four two five five seven"; false = "forty-two thousand ..."
-  // Made for a quiet office: one soft tone and a hushed voice (quiet, a bit slower and lower).
-  // Chrome's voices can't truly whisper, so this is as close as it gets. Turn these up for a loud shop.
-  const VOICE_NAME   = 'Google US English';
+  // Made for a quiet office: one soft tone and a hushed voice. Chrome's voices can't truly whisper, so it is
+  // kept quiet by VOLUME only: changing the pitch or speed far from 1 makes the Google voice sound robotic.
+  const VOICE_NAME   = 'Google US English';   // Chrome's most natural voice (online). Falls back to UK Female, then any English
   const CHIME        = true;   // one soft tone before the words (false = words only)
   const CHIME_VOLUME = 0.08;   // 0 to 1 (the New Vehicle Announcer's chime is 0.6)
-  const VOICE_RATE   = 0.85;   // slower = calmer (1 = normal)
-  const VOICE_PITCH  = 0.85;   // lower = softer-sounding (1 = normal, 0 to 2)
-  const VOICE_VOLUME = 0.35;   // 0 to 1 (the speakers' volume still applies)
+  const VOICE_RATE   = 0.95;   // 1 = normal; keep between 0.9 and 1.1 so it stays natural
+  const VOICE_PITCH  = 1;      // 1 = natural; lower or higher sounds robotic
+  const VOICE_VOLUME = 0.3;    // 0 to 1 (the speakers' volume still applies)
   const QUIET_BEFORE = 7;      // no announcements before 7 AM ...
   const QUIET_AFTER  = 19;     // ... or after 7 PM
   const REFRESH_MIN  = 1;      // check the Job Board every X minutes

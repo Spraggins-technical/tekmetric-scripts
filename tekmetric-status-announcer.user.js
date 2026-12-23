@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - RO Status Announcer (Job Board)
 // @namespace    spraggins-auto-repair
-// @version      1.0
+// @version      1.1
 // @description  Watches the Job Board and says "Repair order 42557 is ready for quality control." or "Repair order 42563 is finished checking." when an RO's label changes to Ready For Q/C or Finished checking.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -23,7 +23,7 @@
   - "🔊 RO test" (bottom-right, on the Tech Board / Job Board) plays a sample.
   - Chrome blocks the voice until the page is clicked once. If that happens an orange
     "Click once to turn on announcements" button appears; click it and the missed announcements play.
-  - It is quiet on purpose (one soft tone, hushed voice) for the office. Louder: raise VOICE_VOLUME and CHIME_VOLUME.
+  - It is quiet on purpose (one soft tone, natural voice at low volume) for the office. Louder: raise VOICE_VOLUME and CHIME_VOLUME.
   - Takes turns with the New Vehicle and Sheet Announcers, so they never talk over each other.
   - Read only: it never changes an RO.
 */
@@ -39,14 +39,14 @@
     { re: /finished\s*checking/i,         say: 'Repair order {ro} is finished checking.' },
   ];
   const SAY_DIGITS   = false;  // true = "four two five five seven"; false = "forty-two thousand ..."
-  // Made for a quiet office: one soft tone and a hushed voice (quiet, a bit slower and lower).
-  // Chrome's voices can't truly whisper, so this is as close as it gets. Turn these up for a loud shop.
-  const VOICE_NAME   = 'Google US English';
+  // Made for a quiet office: one soft tone and a hushed voice. Chrome's voices can't truly whisper, so it is
+  // kept quiet by VOLUME only: changing the pitch or speed far from 1 makes the Google voice sound robotic.
+  const VOICE_NAME   = 'Google US English';   // Chrome's most natural voice (online). Falls back to UK Female, then any English
   const CHIME        = true;   // one soft tone before the words (false = words only)
   const CHIME_VOLUME = 0.08;   // 0 to 1 (the New Vehicle Announcer's chime is 0.6)
-  const VOICE_RATE   = 0.85;   // slower = calmer (1 = normal)
-  const VOICE_PITCH  = 0.85;   // lower = softer-sounding (1 = normal, 0 to 2)
-  const VOICE_VOLUME = 0.35;   // 0 to 1 (the speakers' volume still applies)
+  const VOICE_RATE   = 0.95;   // 1 = normal; keep between 0.9 and 1.1 so it stays natural
+  const VOICE_PITCH  = 1;      // 1 = natural; lower or higher sounds robotic
+  const VOICE_VOLUME = 0.3;    // 0 to 1 (the speakers' volume still applies)
   const QUIET_BEFORE = 7;      // no announcements before 7 AM ...
   const QUIET_AFTER  = 19;     // ... or after 7 PM
   const REFRESH_MIN  = 1;      // check the Job Board every X minutes
