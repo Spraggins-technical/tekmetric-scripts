@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Spraggins Toolkit (all Tekmetric add-ons in one)
 // @namespace     spraggins-auto-repair
-// @version       1.11
+// @version       1.12
 // @description   Every Spraggins Tekmetric add-on in one script. Tampermonkey icon -> "Toolkit settings" to tick which ones this computer uses (Advisor, Tech, TV PC, Announcer PC, Payroll presets).
 // @match         https://shop.tekmetric.com/*
 // @match         https://shop.usautoforce.com/*
@@ -6150,7 +6150,7 @@ SAR_TOOLKIT.run('sheetann', function () {
 });
 
 // #############################################################################################
-// ##  RO Status Announcer (Q/C, Finished checking)  —  from tekmetric-status-announcer.user.js v1.1 (copied unchanged)
+// ##  RO Status Announcer (Q/C, Finished checking)  —  from tekmetric-status-announcer.user.js v1.2 (copied unchanged)
 // #############################################################################################
 SAR_TOOLKIT.run('statusann', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
@@ -6187,7 +6187,7 @@ SAR_TOOLKIT.run('statusann', function () {
   // kept quiet by VOLUME only: changing the pitch or speed far from 1 makes the Google voice sound robotic.
   const VOICE_NAME   = 'Google US English';   // Chrome's most natural voice (online). Falls back to UK Female, then any English
   const CHIME        = true;   // one soft tone before the words (false = words only)
-  const CHIME_VOLUME = 0.08;   // 0 to 1 (the New Vehicle Announcer's chime is 0.6)
+  const CHIME_VOLUME = 0.2;    // 0 to 1 (the New Vehicle Announcer's chime is 0.6)
   const VOICE_RATE   = 0.95;   // 1 = normal; keep between 0.9 and 1.1 so it stays natural
   const VOICE_PITCH  = 1;      // 1 = natural; lower or higher sounds robotic
   const VOICE_VOLUME = 0.3;    // 0 to 1 (the speakers' volume still applies)

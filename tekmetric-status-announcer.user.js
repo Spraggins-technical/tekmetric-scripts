@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - RO Status Announcer (Job Board)
 // @namespace    spraggins-auto-repair
-// @version      1.1
+// @version      1.2
 // @description  Watches the Job Board and says "Repair order 42557 is ready for quality control." or "Repair order 42563 is finished checking." when an RO's label changes to Ready For Q/C or Finished checking.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -43,7 +43,7 @@
   // kept quiet by VOLUME only: changing the pitch or speed far from 1 makes the Google voice sound robotic.
   const VOICE_NAME   = 'Google US English';   // Chrome's most natural voice (online). Falls back to UK Female, then any English
   const CHIME        = true;   // one soft tone before the words (false = words only)
-  const CHIME_VOLUME = 0.08;   // 0 to 1 (the New Vehicle Announcer's chime is 0.6)
+  const CHIME_VOLUME = 0.2;    // 0 to 1 (the New Vehicle Announcer's chime is 0.6)
   const VOICE_RATE   = 0.95;   // 1 = normal; keep between 0.9 and 1.1 so it stays natural
   const VOICE_PITCH  = 1;      // 1 = natural; lower or higher sounds robotic
   const VOICE_VOLUME = 0.3;    // 0 to 1 (the speakers' volume still applies)
