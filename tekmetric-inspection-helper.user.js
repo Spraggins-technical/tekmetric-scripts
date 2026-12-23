@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Inspection Helper (History Checkover + Quick Measurements)
 // @namespace    spraggins-auto-repair
-// @version      2.17
+// @version      2.18
 // @description  On an RO's Inspections tab: "History Checkover" reads Carfax, the shop's Job History and Tekmetric's maintenance schedule and drafts client-friendly findings; "Measurements" turns tire tread, brake pad and spark plug gap readings into a rating + finding.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -31,6 +31,10 @@
   - Tekmetric auto-saves inspection edits, just like typing them yourself. Read the drafts before adding.
 
   The wording rules are in the WRITE-UPS section below. Cutoffs are in SETTINGS.
+
+  v2.18 changes
+  - Measurements: new "Tire size" box under the tire tread. It writes "Tire size: 225/65R17." on the Tires line, so the
+    advisor's 🛞 Tires button already has the size (on any computer). Typing just the size keeps the tread write-up.
 
   v2.17 changes
   - Differentials: separate "Front differential" and "Rear differential" rows (BG service / Drain and fill) in the
@@ -934,6 +938,7 @@
     .jih-good { background: #43a047; } .jih-may-rqr-attn { background: #fcb70d; } .jih-rqr-attn { background: #e53935; }
     #jih-panel .grid { display: grid; grid-template-columns: 120px repeat(4, 1fr); gap: 6px 8px; align-items: center; margin: 6px 0 14px; }
     #jih-panel .grid input { width: 100%; box-sizing: border-box; padding: 7px; border: 1px solid #cfd8dc; border-radius: 6px; font: 600 15px Inter, Roboto, sans-serif; text-align: center; }
+    #jih-panel .grid input.sz { grid-column: span 2; text-align: left; } #jih-panel .grid .szok { grid-column: span 2; font-size: 12px; color: #607d8b; }
     #jih-panel .grid .h { font-size: 12px; color: #607d8b; text-align: center; font-weight: 700; }
     #jih-panel h4 { margin: 10px 0 2px; font-size: 14px; }
     #jih-panel .opts { border: 1px solid #bbdefb; background: #e3f2fd; border-radius: 8px; padding: 6px 10px; margin-bottom: 10px; font-size: 13px; }
@@ -1111,8 +1116,19 @@
 
   // ---------- Measurements ----------
   // A paragraph written by an earlier Measurements run (tires, pads, rotors, plug gap)
-  const MEASURE_TEXT = /^(We measured the (tread depth|spark plug gap)|The (front|rear) brake pads measure|The (front|rear) rotors (should|need))/;
+  const MEASURE_TEXT = /^(We measured the (tread depth|spark plug gap)|The (front|rear) brake pads measure|The (front|rear) rotors (should|need)|Tire size:)/;
   const keepNonMeasure = (t) => String(t || '').trim().split(/\n\s*\n/).filter((p) => p.trim() && !MEASURE_TEXT.test(p.trim())).join('\n\n');
+  const dropSize = (t) => String(t || '').trim().split(/\n\s*\n/).filter((p) => p.trim() && !/^Tire size:/.test(p.trim())).join('\n\n');
+  // Tire size the tech types ("2256517", "225/65R17", "LT265/70R17", "35x12.50R20") → written the way the 🛞 Tires button reads it
+  function tireSize(s) {
+    s = String(s || '').toUpperCase().replace(/\s+/g, '').replace(/×/g, 'X');
+    if (!s) return { txt: '', ok: true };
+    let m = s.match(/^(P|LT|ST)?([1-3]\d{2})[\/-]?([2-9][05])(?:Z?R|[\/-])?(1\d|2[0-6])(\.5)?(LT)?$/);
+    if (m) return { txt: `${m[1] || ''}${m[2]}/${m[3]}R${m[4]}${m[5] || ''}${m[6] && !m[1] ? 'LT' : ''}`, ok: true };
+    m = s.match(/^(2[6-9]|3\d|4[0-4])X(\d{1,2}(?:\.\d{1,2})?)(?:Z?R|-)?(1[4-9]|2\d)(\.5)?(LT)?$/);
+    if (m) { let w = m[2]; if (/^\d+\.\d$/.test(w)) w += '0'; return { txt: `${m[1]}X${w}R${m[3]}${m[4] || ''}LT`, ok: true }; }
+    return { txt: s, ok: false };
+  }
   function judgeTires(t) {      // t: {LF,RF,LR,RR} in 32nds
     const pos = { LF: 'left front', RF: 'right front', LR: 'left rear', RR: 'right rear' };
     const have = Object.entries(t).filter(([, x]) => x !== null && !isNaN(x));
@@ -1185,7 +1201,8 @@
     body.innerHTML = `
       <h4>Tire tread (32nds)</h4>
       <div class="grid"><span></span><span class="h">LF</span><span class="h">RF</span><span class="h">LR</span><span class="h">RR</span>
-        <span>Tread</span>${inp('tLF')}${inp('tRF')}${inp('tLR')}${inp('tRR')}</div>
+        <span>Tread</span>${inp('tLF')}${inp('tRF')}${inp('tLR')}${inp('tRR')}
+        <span>Tire size</span><input id="tSz" class="sz" placeholder="225/65R17" value="${esc(saved.tSz ?? '')}"><span class="szok"></span></div>
       <h4>Brake pads (mm)</h4>
       <div class="grid"><span></span><span class="h">Front</span><span class="h">Rear</span><span></span><span></span>
         <span>Pads</span>${inp('pF')}${inp('pR')}<span></span><span></span></div>
@@ -1205,14 +1222,22 @@
       const data = {}; body.querySelectorAll('input[id]').forEach((i) => { data[i.id] = i.type === 'checkbox' ? i.checked : i.value; });
       const rot = (axle) => body.querySelector(`#r${axle}r`).checked ? 'replace' : body.querySelector(`#r${axle}s`).checked ? 'resurface' : '';
       try { sessionStorage.setItem('jih-m-' + location.pathname, JSON.stringify(data)); } catch {}
+      // tire size: goes on the Tires line ("Tire size: 225/65R17."), so the advisor's 🛞 Tires button finds it on any computer
+      const sz = tireSize(body.querySelector('#tSz').value);
+      body.querySelector('.szok').textContent = sz.txt ? (sz.ok ? '✔ ' + sz.txt : '⚠ check the size') : '';
+      let tire = judgeTires({ LF: val('tLF'), RF: val('tRF'), LR: val('tLR'), RR: val('tRR') });
+      if (sz.txt) {
+        if (tire) tire.text += `\n\nTire size: ${sz.txt}.`;
+        else tire = { item: 'Tires', rating: '', text: `Tire size: ${sz.txt}.`, sizeOnly: true };
+      }
       results = [
-        judgeTires({ LF: val('tLF'), RF: val('tRF'), LR: val('tLR'), RR: val('tRR') }),
+        tire,
         judgePads('front', val('pF'), rot('F')),
         judgePads('rear', val('pR'), rot('R')),
         judgePlugs(val('gM'), val('gS')),
       ].filter(Boolean);
       body.querySelector('#jih-prev').innerHTML = results.map((r, i) => {
-        const tech = keepNonMeasure(currentFinding(r.item));
+        const tech = (r.sizeOnly ? dropSize : keepNonMeasure)(currentFinding(r.item));
         return `<div class="d on" data-i="${i}"><label><input type="checkbox" checked><span class="dot jih-${r.rating}"></span>${esc(r.item)}</label>
           ${tech ? `<div class="tech">Tech's finding kept: “${esc(tech.slice(0, 120))}${tech.length > 120 ? '…' : ''}” — the measurement goes below it.</div>` : ''}
           <textarea>${esc(r.text)}</textarea></div>`;
@@ -1233,7 +1258,8 @@
       body.querySelectorAll('#jih-prev .d').forEach((el) => {
         if (!el.querySelector('input').checked) return;
         const r = results[+el.dataset.i];
-        list.push({ item: r.item, text: el.querySelector('textarea').value.trim(), rating: r.rating, mode: keepNonMeasure(currentFinding(r.item)) ? 'append' : 'replace' });
+        const keep = r.sizeOnly ? dropSize : keepNonMeasure;   // size only: keep an earlier tread write-up, just swap the size
+        list.push({ item: r.item, text: el.querySelector('textarea').value.trim(), rating: r.rating, keep, mode: keep(currentFinding(r.item)) ? 'append' : 'replace' });
       });
       if (!list.length) return;
       list.forEach((x) => { if (x.rating) x.mode = x.mode === 'append' ? 'append-measure' : 'measure'; });
@@ -1245,7 +1271,7 @@
         if (!tr) { errs.push(`“${x.item}” isn't on this inspection`); continue; }
         const ta = tr.querySelector('textarea[name=finding]');
         // drop an earlier Measurements write-up on this line, so running it again replaces it instead of doubling it
-        const old = keepNonMeasure(ta ? ta.value : '');
+        const old = x.keep(ta ? ta.value : '');
         if (ta) setTextarea(ta, old && x.mode.startsWith('append') ? `${old}\n\n${x.text}` : x.text);
         await sleep(400);
         if (x.rating) clickRating(findRow(x.item) || tr, x.rating);     // the measurement decides the rating

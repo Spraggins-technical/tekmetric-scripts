@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Tire Lookup (U.S. AutoForce + NTW)
 // @namespace    spraggins-auto-repair
-// @version      1.6
+// @version      1.7
 // @description  Adds a "🛞 Tires" button to every RO. Type (or confirm) the tire size once, then one click copies it and opens U.S. AutoForce and/or NTW. The size is remembered for that vehicle, and it fills the size box on the tire site when it can.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @match        https://shop.usautoforce.com/*
@@ -17,7 +17,8 @@
 /*
   HOW TO USE
   - On an RO click "🛞 Tires" (in the "⠿ Tools" box, bottom-left).
-  - The size box fills itself if the size is written anywhere on the RO (like a tire finding "225/65R17"),
+  - The size box fills itself if the tech typed it in the inspection (Inspection Helper > Measurements > Tire size),
+    if it is written anywhere on the RO (like a tire finding "225/65R17"),
     or if you looked this vehicle up before. Otherwise type it: 225/65R17, 2256517 or LT265/70R17 all work.
   - Click "U.S. AutoForce", "NTW" or "Both". The size is copied (paste with Ctrl+V) and the site opens in a new tab.
     If the tire site's size/search box can be found, the size is typed into it for you.
@@ -113,25 +114,29 @@
     try { const m = JSON.parse(localStorage.getItem(RO_MEM) || '{}'); if (m[roId()] !== pretty(z)) { m[roId()] = pretty(z); localStorage.setItem(RO_MEM, JSON.stringify(m)); } } catch {}
   }
   setInterval(rememberFromPage, 3000);
-  async function peekInspections() {   // last resort: look at the Inspections tab for a moment, then go back
-    const tabs = [...document.querySelectorAll('[role=tab]')];
-    const was = tabs.find((t) => t.getAttribute('aria-selected') === 'true');
-    const ins = tabs.find((t) => T(t).split('\n')[0] === 'Inspections');
-    if (!ins || ins === was) return null;
-    ins.click();
-    let z = null;
-    for (let i = 0; i < 20 && !z; i++) { await new Promise((r) => setTimeout(r, 250)); if (i > 4) z = scanPage(); }
-    if (was) was.click();
-    return z;
+  async function readInspection() {   // the tech's "Tire size: 225/65R17." (Inspection Helper > Measurements) — read only, no tab switching
+    try {
+      const r = await fetch(`/api/shop/${shopId()}/repair-orders/${roId()}/inspections`, { credentials: 'include' });
+      if (!r.ok) return null;
+      const tasks = [];
+      for (const ins of await r.json()) for (const g of ins.inspectionTasks || []) for (const t of g.tasks || []) if (t.finding) tasks.push(t);
+      tasks.sort((a, b) => (/tire/i.test(b.name) ? 1 : 0) - (/tire/i.test(a.name) ? 1 : 0));   // the Tires line first
+      for (const t of tasks) {
+        const tag = String(t.finding).match(/Tire size:\s*([^\n]+)/i);
+        const z = (tag && findSize(tag[1])) || findSize(t.finding);
+        if (z) return z;
+      }
+    } catch {}
+    return null;
   }
   async function guessSize() {
     const z = scanPage();
     if (z) return { size: pretty(z), from: 'found on this RO' };
+    const zi = await readInspection();
+    if (zi) return { size: pretty(zi), from: 'from the tech\'s inspection' };
     try { const s = JSON.parse(localStorage.getItem(RO_MEM) || '{}')[roId()]; if (s) return { size: s, from: 'found on this RO' }; } catch {}
     const v = vin(); const saved = v && mem()[v];
     if (saved) return { size: saved, from: 'used last time for this vehicle' };
-    const z2 = await peekInspections();
-    if (z2) return { size: pretty(z2), from: 'found in the inspection' };
     return { size: '', from: '' };
   }
 
