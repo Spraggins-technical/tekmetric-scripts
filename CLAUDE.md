@@ -54,6 +54,7 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 | tekmetric-payroll-tally | Billed vs total hours for payroll | payroll PC |
 | tekmetric-new-vehicle-announcer | Chime + Google US English voice when a vehicle is assigned; "Client waiting" if the chair is red | announcer PC |
 | tekmetric-sheet-announcer | Speaks messages typed in the Google Sheet: "Announce" tab = Longview, "Announce Tyler" = Tyler (picked from the shop in the URL) | announcer PC (not the TV PC) |
+| tekmetric-status-announcer | Quiet "Repair order N is ready for quality control" / "is finished checking" when a Job Board label changes; reads the Job Board in a hidden frame every minute (works from the Tech Board too). Toolkit: own checkbox, no preset | office PC |
 | tekmetric-inspection-helper | History Checkover + Measurements on the Inspections tab (see rules below) | tech/advisor PCs |
 | tekmetric-oil-sticker | "🖨 Oil Sticker" sender; also adds Customer Concern "Next oil change due" (Longview only) | every PC |
 | tekmetric-sticker-printer | Prints the stickers on the DYMO at the TV PC (DYMO Connect web service, HTML backup) | TV PC only |

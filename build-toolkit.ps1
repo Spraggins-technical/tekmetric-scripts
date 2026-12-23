@@ -32,6 +32,7 @@ $features = @(
   @{ id='tvmode';     file='tekmetric-tv-mode.user.js';               name='TV Mode';               where='admin' },
   @{ id='announcer';  file='tekmetric-new-vehicle-announcer.user.js'; name='New Vehicle Announcer'; where='admin' },
   @{ id='sheetann';   file='tekmetric-sheet-announcer.user.js';       name='Sheet Announcer';       where='tek'   },
+  @{ id='statusann';  file='tekmetric-status-announcer.user.js';      name='RO Status Announcer (Q/C, Finished checking)'; where='admin' },
   @{ id='payroll';    file='tekmetric-payroll-tally.user.js';         name='Payroll Tally';         where='admin' }
 )
 
@@ -115,6 +116,7 @@ __META__// @run-at        document-idle
   - 1.4  Alignment is now a "📐 Alignment" button on the Hunter PC (new "Hunter PC" preset; no longer in TV PC).
   - 1.5  Added "Tire to Estimate" (Advisor preset).
   - 1.7  "Tire to Estimate" turns on by itself wherever "Tires" is ticked.
+  - 1.9  Added "RO Status Announcer" (its own checkbox, not in any preset).
   - later versions: rebuilt from the separate scripts (see each section's "from ... vX" line).
 */
 
