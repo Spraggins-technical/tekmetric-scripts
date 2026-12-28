@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Spraggins Toolkit (all Tekmetric add-ons in one)
 // @namespace     spraggins-auto-repair
-// @version       1.14
+// @version       1.15
 // @description   Every Spraggins Tekmetric add-on in one script. Tampermonkey icon -> "Toolkit settings" to tick which ones this computer uses (Advisor, Tech, TV PC, Announcer PC, Payroll presets).
 // @match         https://shop.tekmetric.com/*
 // @match         https://shop.usautoforce.com/*
@@ -3048,7 +3048,7 @@ SAR_TOOLKIT.run('nudges', function () {
 });
 
 // #############################################################################################
-// ##  Tech Board Hours  —  from tekmetric-tech-board-hours.user.js v1.2 (copied unchanged)
+// ##  Tech Board Hours  —  from tekmetric-tech-board-hours.user.js v1.3 (copied unchanged)
 // #############################################################################################
 SAR_TOOLKIT.run('techhours', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
@@ -3170,7 +3170,7 @@ SAR_TOOLKIT.run('techhours', function () {
             const range = [...d.querySelectorAll('main button')].map(txt).find((t) => /\w{3} \d{1,2}, \d{4}\s*-/.test(t)) || '';
             const techs = [...table.querySelectorAll('tr')].slice(1)
               .map((r) => ({ cells: [...r.children].map(txt), a: r.querySelector('a') }))
-              .filter((r) => r.cells[0] && !/^(TOTAL|Unassigned)$/i.test(r.cells[0]))
+              .filter((r) => r.cells.length > 1 && r.cells[0] && !/^(TOTAL|Unassigned)$/i.test(r.cells[0]))   // a 1-cell row = "We couldn't find any data" (no hours yet this week)
               .map((r) => ({ name: r.cells[0], paid: num(r.cells[iPaid]), jobs: iJobs >= 0 ? num(r.cells[iJobs]) : 0,
                              sales: iSales >= 0 ? num(r.cells[iSales]) : 0, href: r.a ? r.a.href : null }));
             const key = JSON.stringify([range, techs]);
@@ -3228,6 +3228,7 @@ SAR_TOOLKIT.run('techhours', function () {
       cache.summary = { range: sum.range, techs: sum.techs };
       cache.ts = Date.now(); saveCache(); render();
       const fresh = (t) => cache.techs[t.name] && cache.techs[t.name].sig === sig(t);
+      sum.techs.filter((t) => !t.href).forEach((t) => { cache.techs[t.name] = { charged: 0, zero: 0, zcat: {}, sig: sig(t) }; });   // no detail link = no jobs to read
       const queue = sum.techs.filter((t) => t.href && !fresh(t));
       const worker = async () => {
         while (queue.length) {
@@ -3250,7 +3251,7 @@ SAR_TOOLKIT.run('techhours', function () {
     if (!isTechBoard() || tvOn()) return;
     const s = cache.summary;
     const techs = s ? s.techs.map((t) => ({ ...t, d: cache.techs[t.name] || null })) : [];
-    const allIn = techs.length > 0 && techs.every((t) => t.d);
+    const allIn = !!s && techs.every((t) => t.d);   // no techs on the report yet (start of the week) = nothing to wait for
     const billed = techs.reduce((a, t) => a + (t.d ? t.d.charged : 0), 0);
     const total = techs.reduce((a, t) => a + t.paid, 0);
 
@@ -4693,7 +4694,7 @@ SAR_TOOLKIT.run('inspection', function () {
 });
 
 // #############################################################################################
-// ##  TV Mode  —  from tekmetric-tv-mode.user.js v3.18 (copied unchanged)
+// ##  TV Mode  —  from tekmetric-tv-mode.user.js v3.19 (copied unchanged)
 // #############################################################################################
 SAR_TOOLKIT.run('tvmode', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
@@ -5057,7 +5058,7 @@ SAR_TOOLKIT.run('tvmode', function () {
     if (iPaid < 0) return null;
     const techs = [...table.querySelectorAll('tr')].slice(1)
       .map((r) => ({ cells: [...r.children].map(txt), a: r.querySelector('a') }))
-      .filter((r) => r.cells[0] && !/^(TOTAL|Unassigned)$/i.test(r.cells[0]))
+      .filter((r) => r.cells.length > 1 && r.cells[0] && !/^(TOTAL|Unassigned)$/i.test(r.cells[0]))   // a 1-cell row = "We couldn't find any data" (no hours yet this week)
       .map((r) => ({ name: r.cells[0], paid: num(r.cells[iPaid]), jobs: iJobs >= 0 ? num(r.cells[iJobs]) : 0,
                      sales: iSales >= 0 ? num(r.cells[iSales]) : 0, href: r.a ? r.a.href : null }));
     const range = [...document.querySelectorAll('main button')].map(txt)
@@ -5129,6 +5130,7 @@ SAR_TOOLKIT.run('tvmode', function () {
     if (cache.week !== week || cache.shop !== (shopId() || '')) { cache = { ...emptyCache(), week }; saveCache(); }  // new week: start fresh
     cache.summary = { range: sum.range, techs: sum.techs }; cache.ts = Date.now(); saveCache();
     const fresh = (t) => cache.techs[t.name] && cache.techs[t.name].sig === sig(t);
+    sum.techs.filter((t) => !t.href).forEach((t) => { cache.techs[t.name] = { charged: 0, zero: 0, zcat: {}, sig: sig(t) }; });   // no detail link = no jobs to read
     const todo = sum.techs.filter((t) => t.href && !fresh(t));
     if (todo.length && !loading) loadDetails(sum, todo);
     const have = true;
@@ -5202,7 +5204,7 @@ SAR_TOOLKIT.run('tvmode', function () {
             const range = [...d.querySelectorAll('main button')].map(txt).find((t) => /\w{3} \d{1,2}, \d{4}\s*-/.test(t)) || '';
             const techs = [...table.querySelectorAll('tr')].slice(1)
               .map((r) => ({ cells: [...r.children].map(txt), a: r.querySelector('a') }))
-              .filter((r) => r.cells[0] && !/^(TOTAL|Unassigned)$/i.test(r.cells[0]))
+              .filter((r) => r.cells.length > 1 && r.cells[0] && !/^(TOTAL|Unassigned)$/i.test(r.cells[0]))   // a 1-cell row = "We couldn't find any data" (no hours yet this week)
               .map((r) => ({ name: r.cells[0], paid: num(r.cells[iPaid]), jobs: iJobs >= 0 ? num(r.cells[iJobs]) : 0,
                              sales: iSales >= 0 ? num(r.cells[iSales]) : 0, href: r.a ? r.a.href : null }));
             const key = JSON.stringify([range, techs]);
@@ -5229,6 +5231,7 @@ SAR_TOOLKIT.run('tvmode', function () {
         cache.ts = Date.now();
         saveCache();
         const fresh = (t) => cache.techs[t.name] && cache.techs[t.name].sig === sig(t);
+        sum.techs.filter((t) => !t.href).forEach((t) => { cache.techs[t.name] = { charged: 0, zero: 0, zcat: {}, sig: sig(t) }; });   // no detail link = no jobs to read
         const todo = sum.techs.filter((t) => t.href && !fresh(t));
         renderAll();
         if (todo.length) await loadDetails(sum, todo);
@@ -5260,7 +5263,7 @@ SAR_TOOLKIT.run('tvmode', function () {
     syncShop();
     const s = cache.summary;
     const techs = s ? s.techs.map((t) => ({ ...t, d: cache.techs[t.name] || null })) : [];
-    const allIn = techs.length && techs.every((t) => t.d);
+    const allIn = !!s && techs.every((t) => t.d);   // no techs on the report yet (start of the week) = nothing to wait for
     const billed = techs.reduce((a, t) => a + (t.d ? t.d.charged : 0), 0);
     const total = techs.reduce((a, t) => a + t.paid, 0);
     const f1 = (n) => n.toFixed(1);
@@ -6347,7 +6350,7 @@ SAR_TOOLKIT.run('statusann', function () {
 });
 
 // #############################################################################################
-// ##  Payroll Tally  —  from tekmetric-payroll-tally.user.js v1.2 (copied unchanged)
+// ##  Payroll Tally  —  from tekmetric-payroll-tally.user.js v1.3 (copied unchanged)
 // #############################################################################################
 SAR_TOOLKIT.run('payroll', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
@@ -6439,7 +6442,7 @@ SAR_TOOLKIT.run('payroll', function () {
     const iJobs = col('jobs'), iTotal = col('billed'), iSales = col('labor sales');
     const techs = [...table.querySelectorAll('tr')].slice(1)
       .map((r) => ({ cells: [...r.children].map(txt), a: r.querySelector('a') }))
-      .filter((r) => r.cells[0] && !/^(TOTAL|Unassigned)$/i.test(r.cells[0]))
+      .filter((r) => r.cells.length > 1 && r.cells[0] && !/^(TOTAL|Unassigned)$/i.test(r.cells[0]))   // a 1-cell row = "We couldn't find any data" (no hours yet this week)
       .map((r) => ({ name: r.cells[0], jobs: num(r.cells[iJobs]), total: num(r.cells[iTotal]),
                      sales: iSales >= 0 ? num(r.cells[iSales]) : 0, href: r.a ? withDates(r.a.href) : null }));
     return { range: rangeOf(document), techs };

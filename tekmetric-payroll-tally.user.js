@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Payroll Hours Tally
 // @namespace    spraggins-auto-repair
-// @version      1.2
+// @version      1.3
 // @description  Adds a "Payroll Tally" button to the Technician Hours report: total vs. billed (client-paid) hours per tech, $0 hours, labor $, weekly bonus and shop lunch goal — with Print, Copy for Excel and CSV.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -98,7 +98,7 @@
     const iJobs = col('jobs'), iTotal = col('billed'), iSales = col('labor sales');
     const techs = [...table.querySelectorAll('tr')].slice(1)
       .map((r) => ({ cells: [...r.children].map(txt), a: r.querySelector('a') }))
-      .filter((r) => r.cells[0] && !/^(TOTAL|Unassigned)$/i.test(r.cells[0]))
+      .filter((r) => r.cells.length > 1 && r.cells[0] && !/^(TOTAL|Unassigned)$/i.test(r.cells[0]))   // a 1-cell row = "We couldn't find any data" (no hours yet this week)
       .map((r) => ({ name: r.cells[0], jobs: num(r.cells[iJobs]), total: num(r.cells[iTotal]),
                      sales: iSales >= 0 ? num(r.cells[iSales]) : 0, href: r.a ? withDates(r.a.href) : null }));
     return { range: rangeOf(document), techs };

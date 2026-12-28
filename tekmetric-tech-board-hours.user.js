@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Tech Board Hours (desktop)
 // @namespace    spraggins-auto-repair
-// @version      1.2
+// @version      1.3
 // @description  Shows this week's billed / total hours on the normal Tech Board — shop total in the empty space beside the filters, each tech's hours in the empty space beside their name. Updates when the page loads or you come back to the Tech Board.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -128,7 +128,7 @@
             const range = [...d.querySelectorAll('main button')].map(txt).find((t) => /\w{3} \d{1,2}, \d{4}\s*-/.test(t)) || '';
             const techs = [...table.querySelectorAll('tr')].slice(1)
               .map((r) => ({ cells: [...r.children].map(txt), a: r.querySelector('a') }))
-              .filter((r) => r.cells[0] && !/^(TOTAL|Unassigned)$/i.test(r.cells[0]))
+              .filter((r) => r.cells.length > 1 && r.cells[0] && !/^(TOTAL|Unassigned)$/i.test(r.cells[0]))   // a 1-cell row = "We couldn't find any data" (no hours yet this week)
               .map((r) => ({ name: r.cells[0], paid: num(r.cells[iPaid]), jobs: iJobs >= 0 ? num(r.cells[iJobs]) : 0,
                              sales: iSales >= 0 ? num(r.cells[iSales]) : 0, href: r.a ? r.a.href : null }));
             const key = JSON.stringify([range, techs]);
@@ -186,6 +186,7 @@
       cache.summary = { range: sum.range, techs: sum.techs };
       cache.ts = Date.now(); saveCache(); render();
       const fresh = (t) => cache.techs[t.name] && cache.techs[t.name].sig === sig(t);
+      sum.techs.filter((t) => !t.href).forEach((t) => { cache.techs[t.name] = { charged: 0, zero: 0, zcat: {}, sig: sig(t) }; });   // no detail link = no jobs to read
       const queue = sum.techs.filter((t) => t.href && !fresh(t));
       const worker = async () => {
         while (queue.length) {
@@ -208,7 +209,7 @@
     if (!isTechBoard() || tvOn()) return;
     const s = cache.summary;
     const techs = s ? s.techs.map((t) => ({ ...t, d: cache.techs[t.name] || null })) : [];
-    const allIn = techs.length > 0 && techs.every((t) => t.d);
+    const allIn = !!s && techs.every((t) => t.d);   // no techs on the report yet (start of the week) = nothing to wait for
     const billed = techs.reduce((a, t) => a + (t.d ? t.d.charged : 0), 0);
     const total = techs.reduce((a, t) => a + t.paid, 0);
 
