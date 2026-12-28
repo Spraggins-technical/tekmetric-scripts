@@ -55,7 +55,7 @@ To change it later: Tampermonkey icon → **Toolkit settings**. The choice is sa
 | **Tire Lookup** — "🛞 Tires" button on the RO: copies the tire size and opens U.S. AutoForce / NTW (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-tire-lookup.user.js) |
 | **Tire to Estimate** — "➕ Add to Tekmetric" on each tire at U.S. AutoForce / NTW: back on the RO it fills a Tires line in the open job (brand, model, part #, size, load/speed, UTQG, warranty, qty, cost); the advisor clicks SAVE. Start from the 🛞 Tires button (needs Tire Lookup) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-tire-to-estimate.user.js) |
 | **BG LPP Sheet** — "🛡 BG LPP" button fills in the BG LPP Active Delivery Sheet (gas/diesel) from today's BG jobs, ready to print, and shows what's coming due next visit (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-bg-lpp.user.js) |
-| **Alignment Results** — "📐 Alignment" button: on the open RO, pick the Hunter alignment printout (PDF) and it is added to that RO as a Customer Concern "Alignment results" with a plain-English description and the PDF (see below) | The Hunter alignment computer | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-alignment.user.js) |
+| **Alignment Results** — "📐 Alignment" button: on the open RO, pick the Hunter alignment printout (PDF) and it is added to that RO as a Customer Concern "Alignment results" with a plain-English description in the Finding and the PDF (see below) | The Hunter alignment computer | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-alignment.user.js) |
 
 Notes
 - BG LPP Sheet uses the blank BG sheets in the `bg` folder of this repository — don't rename or delete them.
@@ -79,7 +79,7 @@ Everything happens on the Hunter computer. There's no shared folder, helper or T
 
 1. In WinAlign, print the **Before / Current Measurements** page. Choose **Microsoft Print to PDF** and save it in `C:\Alignments`. Any file name is fine.
 2. In Tekmetric, open the vehicle's RO, click **📐 Alignment** and pick the PDF. It goes on the RO that's open, so check you're on the right one.
-3. The script reads the measurements and adds a Customer Concern **"Alignment results (date)"** with the description and the PDF attached, then shows **✔ Alignment added to RO …** in green.
+3. The script reads the measurements and adds a Customer Concern **"Alignment results"** with the description in its Finding and the PDF attached, then shows **✔ Alignment added to RO …** in green.
    - If the RO is posted or the PDF can't be read, it shows a **red message** and attaches nothing. Add that one by hand.
    - Picking the same PDF again is safe. It sees the concern is already there and doesn't add it twice.
 

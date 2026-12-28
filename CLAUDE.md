@@ -63,7 +63,7 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 | tekmetric-tire-lookup | "🛞 Tires" copies the tire size and opens U.S. AutoForce + NTW (GM_openInTab) | advisor PCs |
 | tekmetric-tire-to-estimate | "➕ Add to Tekmetric" on U.S. AutoForce / NTW tires (GM_setValue, nothing ordered) → fills a Tires line in the open job on that RO's Estimate tab; holds the tire ("🛞 Tire waiting" card, dock order 3) until a job editor is open. Fill only, advisor saves | advisor PCs |
 | tekmetric-bg-lpp | "🛡 BG LPP" fills the BG LPP Active Delivery Sheet PDF (pdf-lib) from today's BG jobs, saves it as a Customer Concern with the PDF as media, shows "coming due" next visit | advisor PCs |
-| tekmetric-alignment | Hunter alignment PDF → new Customer Concern "Alignment results (date)" + description + PDF on the RO that's open on screen | Hunter alignment PC ("📐 Alignment" dock button, order 6) |
+| tekmetric-alignment | Hunter alignment PDF → new Customer Concern "Alignment results" (description in its Finding) + PDF on the RO that's open on screen | Hunter alignment PC ("📐 Alignment" dock button, order 6) |
 
 ## Alignment results (tekmetric-alignment)
 - Flow (v2.0, owner's choice 12/22 after the shared-folder version kept failing to connect): everything runs on the Hunter PC in Chrome.
@@ -82,7 +82,8 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
   match `vehicleDescription` to the vehicle's ymme. Exactly one → go; else red alert, nothing attached. `?q=<RO#>` also finds
   `entities.repairOrders.items[]` with `vehicle.id` (for the planned "RO number typed in WinAlign" option — not built yet, owner to send a sample).
 - Description rules (owner's): total toe; "adjusted" = toe moved > 0.05°, camber > 0.2°; caster + rear camber treated as not adjustable;
-  never mention the steering wheel; no factory spec (`.....`) = leave the angle out; description goes in the CONCERN text (tech findings are for inspections).
+  never mention the steering wheel; no factory spec (`.....`) = leave the angle out; concern text is just "Alignment results" (no date/time) and the description goes in the concern's Finding box
+  (`textarea[name=techComment]`) — owner's choice 12/28 (was in the concern text before). Dedupe on the description.
 
 `bg/` holds the blank BG sheets (`BG_LPP_Gas_Delivery_Sheet.pdf`, `BG_LPP_Diesel_Delivery_Sheet.pdf`, AcroForm). Don't rename them.
 

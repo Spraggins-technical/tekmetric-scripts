@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Alignment Results (Hunter computer)
 // @namespace    spraggins-auto-repair
-// @version      2.1
+// @version      2.2
 // @description  Install on the Hunter alignment computer. "📐 Alignment" button on an open RO: pick the WinAlign printout (PDF) and it adds a Customer Concern "Alignment results" with a plain-English description and the PDF attached.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @require      https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js
@@ -19,10 +19,10 @@
   - In Tekmetric, open the vehicle's RO, click "📐 Alignment" in the ⠿ Tools box and pick the PDF.
     The button only shows on an RO. The printout goes on THAT RO — make sure it's the right vehicle.
   - It reads every Before / Current reading, writes the description with fixed rules (no AI) and adds a
-    Customer Concern  "Alignment results (<printout date>)" + the description, with the PDF attached, then shows
+    Customer Concern "Alignment results" with the description in its Finding box and the PDF attached, then shows
     a green "Alignment added to RO …".
   - A posted/locked RO or a printout it can't read -> a red message and nothing is attached. Add that one by hand.
-  - Picking the same printout twice is safe: it sees the concern is already there and doesn't add it again.
+  - Picking the same printout twice is safe: it sees that description is already there and doesn't add it again.
 
   DESCRIPTION RULES (ALIGN_RULES below)
   - Toe = total toe. "Adjusted" when it moved more than 0.05°; camber when it moved more than 0.2°.
@@ -33,6 +33,7 @@
   - The steering wheel (steer ahead) is never mentioned. Says "client", never "customer".
 
   UPDATES:
+  - 2.2  Concern is just "Alignment results" (no date/time); the description goes in the Finding box.
   - 2.1  Goes on the RO that's open on screen. No more VIN lookup (the WinAlign printout has no VIN).
   - 2.0  Runs on the Hunter computer with a "📐 Alignment" button (pick the PDF). No more TV computer helper,
          shared folder or send button.
@@ -225,7 +226,7 @@
   }
 
   // ---------- add a Customer Concern on the RO's Estimate (same steps as BG LPP / Oil Sticker) ----------
-  async function addConcern({ concern, files = [], dupKey }) {
+  async function addConcern({ concern, finding = '', files = [], dupKey }) {
     const setVal = (el, val) => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, val);
       el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -244,7 +245,9 @@
     add.click();
     const dlg = await until(() => [...document.querySelectorAll('[role=dialog]')].find((x) => x.querySelector('textarea[name=concern]')), 10000);
     if (!dlg) return { ok: false, msg: "the Customer Concern box didn't open" };
-    setVal(dlg.querySelector('textarea[name=concern]'), concern);
+    const fb = dlg.querySelector('textarea[name=techComment]');      // the concern box's Finding
+    setVal(dlg.querySelector('textarea[name=concern]'), fb || !finding ? concern : `${concern}\n${finding}`);   // no Finding box: keep it in the concern
+    if (fb && finding) setVal(fb, finding);
     if (files.length) {
       const inp = dlg.querySelector('input[type=file]');
       if (!inp) return { ok: false, msg: 'no place to attach the PDF in the concern box' };
@@ -291,8 +294,8 @@
         let d;
         try { d = parseAlignmentText(await pdfLines(buf.slice(0))); } catch (e) { d = { ok: false, error: 'the PDF could not be opened' }; }
         if (!d.ok) { say('alert', `${f.name}: ${d.error}.`); continue; }
-        const concern = `${CONCERN_TITLE}${d.date ? ` (${d.date})` : ''}\n${describeAlignment(d)}`;
-        jobs.push({ name: f.name, b64: toB64(buf), concern, dupKey: concern.split('\n')[0], roId: here.roId, roNumber: here.roNumber, vehicle: here.vehicle, tries: 0 });
+        const finding = describeAlignment(d);
+        jobs.push({ name: f.name, b64: toB64(buf), concern: CONCERN_TITLE, finding, dupKey: finding, roId: here.roId, roNumber: here.roNumber, vehicle: here.vehicle, tries: 0 });
       }
     } finally { busy(''); btn.disabled = false; }
     if (!jobs.length) return;
@@ -318,7 +321,7 @@
         busy(`adding the alignment to RO ${job.roNumber}… don't click anything`);
         await until(() => document.querySelector('[role=tab]'), 30000);
         await sleep(1500);
-        const res = await addConcern({ concern: job.concern, dupKey: job.dupKey, files: [new File([fromB64(job.b64)], job.name, { type: 'application/pdf' })] });
+        const res = await addConcern({ concern: job.concern, finding: job.finding, dupKey: job.dupKey, files: [new File([fromB64(job.b64)], job.name, { type: 'application/pdf' })] });
         busy('');
         if (res.ok) next('ok', `Alignment ${res.existed ? 'was already on' : 'added to'} RO ${job.roNumber}${job.vehicle ? ' – ' + short(job.vehicle) : ''}`);
         else if (/still open/.test(res.msg)) {   // don't leave the page with a half-filled box: stop here
