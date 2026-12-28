@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Inspection Helper (History Checkover + Quick Measurements)
 // @namespace    spraggins-auto-repair
-// @version      2.18
+// @version      2.19
 // @description  On an RO's Inspections tab: "History Checkover" reads Carfax, the shop's Job History and Tekmetric's maintenance schedule and drafts client-friendly findings; "Measurements" turns tire tread, brake pad and spark plug gap readings into a rating + finding.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -31,6 +31,12 @@
   - Tekmetric auto-saves inspection edits, just like typing them yourself. Read the drafts before adding.
 
   The wording rules are in the WRITE-UPS section below. Cutoffs are in SETTINGS.
+
+  v2.19 changes
+  - A drain and fill is still a BG service: differential / transfer case "Drain and fill" and the over-150,000-mile
+    transmission drain-and-fill now say "BG drain and fill". (Brake fluid on DOT 3 vehicles still leaves BG out.)
+  - Lines with several bullets (Under-Hood Fluids, Driveline Fluids, Engine Air Filter + crankcase breather) list the
+    items being recommended first and the ones that are "not due until …" after.
 
   v2.18 changes
   - Measurements: new "Tire size" box under the tire tread. It writes "Tire size: 225/65R17." on the Tires line, so the
@@ -315,10 +321,10 @@
   function diffWords(v) {
     const t = driveType(v);
     if (t === 'fourwd') return { name: 'front and rear differential and transfer case fluid service', act: 'servicing the front and rear differential and transfer case fluids',
-      rec: 'a BG driveline service on the front and rear differentials and the transfer case', drain: 'a drain and fill of the front and rear differential and transfer case fluids', why: 'protect the gears, bearings and chain in the four-wheel-drive system' };
+      rec: 'a BG driveline service on the front and rear differentials and the transfer case', drain: 'a BG drain and fill of the front and rear differential and transfer case fluids', why: 'protect the gears, bearings and chain in the four-wheel-drive system' };
     if (t === 'awd') return { name: 'differential and transfer case fluid service', act: 'servicing the differential and transfer case fluids',
-      rec: 'a BG driveline service on the differentials and the transfer case', drain: 'a drain and fill of the differential and transfer case fluids', why: 'protect the gears and bearings in the all-wheel-drive system' };
-    return { name: 'differential fluid service', act: 'servicing the differential fluid', rec: 'a BG differential fluid service', drain: 'a drain and fill of the differential fluid', why: 'protect the gears and bearings in the differential' };
+      rec: 'a BG driveline service on the differentials and the transfer case', drain: 'a BG drain and fill of the differential and transfer case fluids', why: 'protect the gears and bearings in the all-wheel-drive system' };
+    return { name: 'differential fluid service', act: 'servicing the differential fluid', rec: 'a BG differential fluid service', drain: 'a BG drain and fill of the differential fluid', why: 'protect the gears and bearings in the differential' };
   }
   // Front / rear differential (and transfer case on 4WD/AWD) are picked separately in the panel:
   // opts.diffF / diffR / diffT = '' (standard wording), 'full' (BG service) or 'drain' (drain and fill).
@@ -333,7 +339,7 @@
     const svc = parts.filter((x) => x.how === 'full').map((x) => x.n), drn = parts.filter((x) => x.how === 'drain').map((x) => x.n);
     const out = [];
     if (svc.length) out.push(svc.length === 1 && !multi ? `a BG ${svc[0]} fluid service` : `a BG driveline service on ${andList(svc.map((n) => 'the ' + n))}`);
-    if (drn.length) out.push(`a drain and fill of the ${andList(drn)} fluid${drn.length > 1 ? 's' : ''}`);
+    if (drn.length) out.push(`a BG drain and fill of the ${andList(drn)} fluid${drn.length > 1 ? 's' : ''}`);
     return { rec: out.join(', and '), names: parts.map((x) => x.n) };
   }
   const svcName = (key, v) => key === 'diff' ? diffWords(v).name : SERVICES[key].name;
@@ -407,6 +413,14 @@
     ccv: 'keep oil vapor from the crankcase out of the intake, and keep crankcase pressure from building up and pushing out oil seals',
   };
   const benefit = (key, v) => key === 'diff' ? diffWords(v).why : BENEFIT[key];
+  // Several "• Label: …" bullets on one line: the ones being recommended go first, the ones that
+  // aren't due ("… is not due until …" / "The next one is not due until …") go after. Order is kept within each group.
+  // items = [{ text, due }]
+  const NOT_DUE = /\bnot due until\b/i;
+  const joinBullets = (items) => {
+    const later = (x) => !x.due && NOT_DUE.test(x.text);
+    return [...items.filter((x) => !later(x)), ...items.filter(later)].map((x) => x.text).join('\n\n');
+  };
   // bullet labels for the Under-Hood / Driveline lines
   const LABEL = { trans: 'Transmission fluid', coolant: 'Coolant', brakeFluid: 'Brake fluid', psFluid: 'Power steering fluid' };
   const diffLabel = (v) => {
@@ -417,7 +431,7 @@
   function recommendText(key, v) {
     if (key === 'cabinAir') return 'replacing the cabin air filter and treating the A/C and heating system with BG Frigi-Fresh';
     if (key === 'brakeFluid') return DOT4_MAKES.test(v.make + ' ' + v.model) ? 'a BG DOT4 brake fluid flush' : 'a brake fluid flush';
-    if (key === 'trans') return v.odo > TRANS_NO_FLUSH_MI && !v.transHistory ? 'a transmission fluid drain-and-fill (not a full flush)' : ((v.opts || {}).trans ? 'a BG transmission fluid flush' : 'a BG transmission fluid service');
+    if (key === 'trans') return v.odo > TRANS_NO_FLUSH_MI && !v.transHistory ? 'a BG transmission fluid drain-and-fill (not a full flush)' : ((v.opts || {}).trans ? 'a BG transmission fluid flush' : 'a BG transmission fluid service');
     if (key === 'coolant') return 'a BG cooling system service';
     if (key === 'oil') return 'an oil change';
     if (key === 'rotation') return 'a tire rotation';
@@ -583,7 +597,7 @@
       const byYear = ivMo && v.year ? ` or ${v.year + Math.round(ivMo / 12)}, whichever comes first` : '';
       return { status: 'ok', count: 0, all: [], text: `The ${name} ${is} not due until ${fmt(firstDue)} miles (about ${fmt(firstDue - v.odo)} miles from now)${byYear}.${C}` };
     }
-    if (highMiTrans) return { status: 'due', count: 0, all: [], text: `We don't have a record of the transmission fluid being serviced.${C} With over ${fmt(TRANS_NO_FLUSH_MI)} miles and no service on record, we recommend a transmission fluid drain-and-fill rather than a full flush — a full flush on a high-mileage transmission that hasn't had regular maintenance can expose pre-existing issues.` };
+    if (highMiTrans) return { status: 'due', count: 0, all: [], text: `We don't have a record of the transmission fluid being serviced.${C} With over ${fmt(TRANS_NO_FLUSH_MI)} miles and no service on record, we recommend a BG transmission fluid drain-and-fill rather than a full flush — a full flush on a high-mileage transmission that hasn't had regular maintenance can expose pre-existing issues.` };
     return { status: 'due', count: 0, all: [], text: `We don't have a record of the ${name} being ${verb}.${C} Unless it has been serviced since then, we recommend ${rec}${why}.` };
   }
 
@@ -630,10 +644,10 @@
       const r = J(k);
       if (!r) continue;
       if (k === 'psFluid' && r.count === 0 && !intervalFromSchedule('psFluid', sched) && !on.has('steer')) continue;   // only when it's on the schedule or in the history
-      hood.push(`• ${LABEL[k]}: ${r.text}`);
+      hood.push({ text: `• ${LABEL[k]}: ${r.text}`, due: r.status === 'due' });
       if (r.status === 'due') hoodDue = true;
     }
-    if (hood.length) add('Under-Hood Fluids: Level & Condition', hoodDue ? 'may-rqr-attn' : 'good', hood.join('\n\n'));
+    if (hood.length) add('Under-Hood Fluids: Level & Condition', hoodDue ? 'may-rqr-attn' : 'good', joinBullets(hood));
 
     const simple = [['engineAir', 'Engine Air Filter'], ['cabinAir', 'Cabin Air Filter'], ['plugs', 'Spark Plugs/Ignition Wires']]
       .filter(([k]) => !(k === 'plugs' && /diesel/i.test(v.engine || '')));   // diesels have no spark plugs
@@ -644,13 +658,13 @@
     let driveDue = false;
     if (TRANS_ON_DRIVELINE) {
       const r = J('trans');
-      if (r) { drive.push(`• ${LABEL.trans}: ${r.text}`); if (r.status === 'due') driveDue = true; }
+      if (r) { drive.push({ text: `• ${LABEL.trans}: ${r.text}`, due: r.status === 'due' }); if (r.status === 'due') driveDue = true; }
     }
     if (intervalFromSchedule('diff', sched) || lastDone('diff', carfax, jobs).count || on.has('drive') || driveType(v) !== 'two') {
       const r = J('diff');
-      if (r) { drive.push(`• ${diffLabel(v)}: ${r.text}`); if (r.status === 'due') driveDue = true; }
+      if (r) { drive.push({ text: `• ${diffLabel(v)}: ${r.text}`, due: r.status === 'due' }); if (r.status === 'due') driveDue = true; }
     }
-    if (drive.length) add('Driveline Fluids: Level & Condition', driveDue ? 'may-rqr-attn' : 'good', drive.join('\n\n'));
+    if (drive.length) add('Driveline Fluids: Level & Condition', driveDue ? 'may-rqr-attn' : 'good', joinBullets(drive));
 
     // Line names differ between inspection templates (the Diesel Vehicle Inspection uses its own names):
     // use the first name this inspection has, otherwise the first one listed.
@@ -673,7 +687,7 @@
         if (own) add(own, r.status === 'due' ? 'may-rqr-attn' : 'good', r.text);
         else {
           const ea = d.find((x) => x.item === 'Engine Air Filter');
-          if (ea) { ea.text = `• Engine air filter: ${ea.text}\n\n• Crankcase breather filter: ${r.text}`; if (r.status === 'due') ea.rating = 'may-rqr-attn'; }
+          if (ea) { ea.text = joinBullets([{ text: `• Engine air filter: ${ea.text}`, due: ea.rating !== 'good' }, { text: `• Crankcase breather filter: ${r.text}`, due: r.status === 'due' }]); if (r.status === 'due') ea.rating = 'may-rqr-attn'; }
           else add('Engine Air Filter', r.status === 'due' ? 'may-rqr-attn' : 'good', `• Crankcase breather filter: ${r.text}`);
         }
       }
