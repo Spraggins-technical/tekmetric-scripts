@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Inspection Helper (History Checkover + Quick Measurements)
 // @namespace    spraggins-auto-repair
-// @version      2.19
+// @version      2.20
 // @description  On an RO's Inspections tab: "History Checkover" reads Carfax, the shop's Job History and Tekmetric's maintenance schedule and drafts client-friendly findings; "Measurements" turns tire tread, brake pad and spark plug gap readings into a rating + finding.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -31,6 +31,9 @@
   - Tekmetric auto-saves inspection edits, just like typing them yourself. Read the drafts before adding.
 
   The wording rules are in the WRITE-UPS section below. Cutoffs are in SETTINGS.
+
+  v2.20 changes
+  - Code comment only: the example RO title uses a made-up client name.
 
   v2.19 changes
   - A drain and fill is still a BG service: differential / transfer case "Drain and fill" and the over-150,000-mile
@@ -174,7 +177,7 @@
     return '';
   }
   function vehicleInfo() {
-    const title = document.title;     // "RO #42414: Lindsey Mallory's 2012 Toyota Camry LE - Estimate"
+    const title = document.title;     // "RO #12345: Jane Sample's 2012 Toyota Camry LE - Estimate"
     const m = title.match(/RO #(\d+):\s*(.*?)'s\s+((?:19|20)\d\d)\s+((?:Land Rover|Alfa Romeo|Aston Martin|Rolls[- ]Royce|Mercedes[- ]Benz)\b|\S+)\s+(.*?)\s+-\s+\w/i);
     const engine = T([...document.querySelectorAll('*')].find((e) => e.children.length === 0 && /\d\.\dL \d+Cyl/.test(e.textContent)));
     const odoBtn = [...document.querySelectorAll('main button')].find((b) => /In:/.test(T(b)));

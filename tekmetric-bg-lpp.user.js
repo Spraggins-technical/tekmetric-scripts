@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - BG LPP Delivery Sheet
 // @namespace    spraggins-auto-repair
-// @version      1.6
+// @version      1.7
 // @description  Adds a "🛡 BG LPP" button to every RO. It finds today's BG services on the RO, works out Plan 1 / Plan 2 from the first BG service in our Job History, fills in the BG "LPP Active Delivery Sheet" (gas or diesel) ready to print, and remembers the next-due mileage so a "BG LPP due" note shows the next time the vehicle is in.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @require      https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js
@@ -24,7 +24,8 @@
         Over 75,000 = not eligible (gas engines with a Dynamic Engine Restoration: Plan 2 up to 125,000, engine & fuel only).
   - Check the list (tick/untick, change plan or next-due miles), then "🖨 Make the sheet".
     The filled BG sheet opens in a new tab — print it from there (Ctrl+P) and give it to the client.
-  - The services + next-due miles are saved to the "Shop TV Board" Google Sheet. Next time this vehicle (same VIN)
+  - The services + next-due miles are saved to the "Shop TV Board" Google Sheet (VIN, RO #, mileage and services —
+    never the client's name). The name is only on the printed sheet. Next time this vehicle (same VIN)
     has an RO open, a "🛡 BG LPP" note shows what's coming due.
   - With "Save the sheet to Customer Concerns" ticked (default), it also adds a Customer Concern on the RO named "BG Lifetime Protection coverage", lists the services/plans/next due in the finding,
     and attaches the filled PDF as its media. If that concern is already on the RO it isn't added twice.
@@ -209,7 +210,15 @@
     if (r && r.status === 200 && !/^\s*</.test(r.responseText || '')) {
       parseCSV(r.responseText).slice(1).forEach((c) => { try { const x = JSON.parse(c[1] || ''); if (x && x.type === 'lpp' && x.vin) out.push(x); } catch {} });
     }
-    try { JSON.parse(localStorage.getItem('jlpp-recs') || '[]').forEach((x) => { if (!out.some((y) => y.ts === x.ts && y.vin === x.vin)) out.push(x); }); } catch {}
+    try {
+      const local = JSON.parse(localStorage.getItem('jlpp-recs') || '[]');
+      if (local.some((x) => x && 'client' in x)) {           // older versions kept the client's name: take it out
+        local.forEach((x) => { if (x) delete x.client; });
+        localStorage.setItem('jlpp-recs', JSON.stringify(local));
+      }
+      local.forEach((x) => { if (!out.some((y) => y.ts === x.ts && y.vin === x.vin)) out.push(x); });
+    } catch {}
+    out.forEach((x) => { delete x.client; });               // never keep names from older Google Sheet rows either
     recCache = out; recAt = Date.now();
     return out;
   }
@@ -473,7 +482,7 @@
           if (win) win.location.href = url; else window.open(url, '_blank');
           const firstSave = {};
           rows.forEach((x) => { const g = svc(x.k).grp; const f = firsts[g]; if (f && f.miles) firstSave[g] = { date: ymd(f.date || new Date()), miles: f.miles }; });
-          const r = await saveRecord({ type: 'lpp', shop: shopId(), vin: v.vin, ro: v.ro, client: head.client, date: ymd(new Date()), odo: num(head.odo),
+          const r = await saveRecord({ type: 'lpp', shop: shopId(), vin: v.vin, ro: v.ro, date: ymd(new Date()), odo: num(head.odo),
             first: firstSave, svcs: rows.map((x) => ({ k: x.k, plan: x.plan, next: num(x.next) })), ts: Date.now() });
           const done = `✔ Sheet opened in a new tab — print it with Ctrl+P.${r && r.status < 400 ? ' Next-due miles saved for next visit.' : ' (Couldn\'t reach Google to save the next-due miles — saved on this computer only.)'}`;
           msg.innerHTML = done;

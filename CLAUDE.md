@@ -94,7 +94,7 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
   field `entry.1398448748` = a JSON string. Payload types:
   - oil sticker: `{id, ts, shop, ro, date, miles}` — the printer only prints rows with `id` and no `test`.
   - follow-up note: `{type:'followup', shop, ro, called, note, ts}` — **no `id`**.
-  - BG LPP record: `{type:'lpp', shop, vin, ro, client, date, odo, first, svcs:[{k,plan,next}], ts}` — **no `id`**.
+  - BG LPP record: `{type:'lpp', shop, vin, ro, date, odo, first, svcs:[{k,plan,next}], ts}` — **no `id`, no client name** (the sheet is readable by anyone with its link; since BG LPP 1.7 names stay on the printed sheet only; rows saved before that still have `client`).
 - Review links (Google short links): Longview `https://g.page/r/CRC5CY81vgGyEAE/review`, Tyler `https://g.page/r/CToGf0mceUNvEAE/review`.
 
 ## Tekmetric page notes (DOM)

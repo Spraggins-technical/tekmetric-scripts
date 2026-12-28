@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Spraggins Toolkit (all Tekmetric add-ons in one)
 // @namespace     spraggins-auto-repair
-// @version       1.16
+// @version       1.17
 // @description   Every Spraggins Tekmetric add-on in one script. Tampermonkey icon -> "Toolkit settings" to tick which ones this computer uses (Advisor, Tech, TV PC, Announcer PC, Payroll presets).
 // @match         https://shop.tekmetric.com/*
 // @match         https://shop.usautoforce.com/*
@@ -1420,7 +1420,7 @@ SAR_TOOLKIT.run('tire2est', function () {
 });
 
 // #############################################################################################
-// ##  BG LPP  —  from tekmetric-bg-lpp.user.js v1.6 (copied unchanged)
+// ##  BG LPP  —  from tekmetric-bg-lpp.user.js v1.7 (copied unchanged)
 // #############################################################################################
 SAR_TOOLKIT.run('bglpp', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
@@ -1435,7 +1435,8 @@ SAR_TOOLKIT.run('bglpp', function () {
         Over 75,000 = not eligible (gas engines with a Dynamic Engine Restoration: Plan 2 up to 125,000, engine & fuel only).
   - Check the list (tick/untick, change plan or next-due miles), then "🖨 Make the sheet".
     The filled BG sheet opens in a new tab — print it from there (Ctrl+P) and give it to the client.
-  - The services + next-due miles are saved to the "Shop TV Board" Google Sheet. Next time this vehicle (same VIN)
+  - The services + next-due miles are saved to the "Shop TV Board" Google Sheet (VIN, RO #, mileage and services —
+    never the client's name). The name is only on the printed sheet. Next time this vehicle (same VIN)
     has an RO open, a "🛡 BG LPP" note shows what's coming due.
   - With "Save the sheet to Customer Concerns" ticked (default), it also adds a Customer Concern on the RO named "BG Lifetime Protection coverage", lists the services/plans/next due in the finding,
     and attaches the filled PDF as its media. If that concern is already on the RO it isn't added twice.
@@ -1620,7 +1621,15 @@ SAR_TOOLKIT.run('bglpp', function () {
     if (r && r.status === 200 && !/^\s*</.test(r.responseText || '')) {
       parseCSV(r.responseText).slice(1).forEach((c) => { try { const x = JSON.parse(c[1] || ''); if (x && x.type === 'lpp' && x.vin) out.push(x); } catch {} });
     }
-    try { JSON.parse(localStorage.getItem('jlpp-recs') || '[]').forEach((x) => { if (!out.some((y) => y.ts === x.ts && y.vin === x.vin)) out.push(x); }); } catch {}
+    try {
+      const local = JSON.parse(localStorage.getItem('jlpp-recs') || '[]');
+      if (local.some((x) => x && 'client' in x)) {           // older versions kept the client's name: take it out
+        local.forEach((x) => { if (x) delete x.client; });
+        localStorage.setItem('jlpp-recs', JSON.stringify(local));
+      }
+      local.forEach((x) => { if (!out.some((y) => y.ts === x.ts && y.vin === x.vin)) out.push(x); });
+    } catch {}
+    out.forEach((x) => { delete x.client; });               // never keep names from older Google Sheet rows either
     recCache = out; recAt = Date.now();
     return out;
   }
@@ -1884,7 +1893,7 @@ SAR_TOOLKIT.run('bglpp', function () {
           if (win) win.location.href = url; else window.open(url, '_blank');
           const firstSave = {};
           rows.forEach((x) => { const g = svc(x.k).grp; const f = firsts[g]; if (f && f.miles) firstSave[g] = { date: ymd(f.date || new Date()), miles: f.miles }; });
-          const r = await saveRecord({ type: 'lpp', shop: shopId(), vin: v.vin, ro: v.ro, client: head.client, date: ymd(new Date()), odo: num(head.odo),
+          const r = await saveRecord({ type: 'lpp', shop: shopId(), vin: v.vin, ro: v.ro, date: ymd(new Date()), odo: num(head.odo),
             first: firstSave, svcs: rows.map((x) => ({ k: x.k, plan: x.plan, next: num(x.next) })), ts: Date.now() });
           const done = `✔ Sheet opened in a new tab — print it with Ctrl+P.${r && r.status < 400 ? ' Next-due miles saved for next visit.' : ' (Couldn\'t reach Google to save the next-due miles — saved on this computer only.)'}`;
           msg.innerHTML = done;
@@ -3325,7 +3334,7 @@ SAR_TOOLKIT.run('techhours', function () {
 });
 
 // #############################################################################################
-// ##  Inspection Helper  —  from tekmetric-inspection-helper.user.js v2.19 (copied unchanged)
+// ##  Inspection Helper  —  from tekmetric-inspection-helper.user.js v2.20 (copied unchanged)
 // #############################################################################################
 SAR_TOOLKIT.run('inspection', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
@@ -3350,6 +3359,9 @@ SAR_TOOLKIT.run('inspection', function () {
   - Tekmetric auto-saves inspection edits, just like typing them yourself. Read the drafts before adding.
 
   The wording rules are in the WRITE-UPS section below. Cutoffs are in SETTINGS.
+
+  v2.20 changes
+  - Code comment only: the example RO title uses a made-up client name.
 
   v2.19 changes
   - A drain and fill is still a BG service: differential / transfer case "Drain and fill" and the over-150,000-mile
@@ -3493,7 +3505,7 @@ SAR_TOOLKIT.run('inspection', function () {
     return '';
   }
   function vehicleInfo() {
-    const title = document.title;     // "RO #42414: Lindsey Mallory's 2012 Toyota Camry LE - Estimate"
+    const title = document.title;     // "RO #12345: Jane Sample's 2012 Toyota Camry LE - Estimate"
     const m = title.match(/RO #(\d+):\s*(.*?)'s\s+((?:19|20)\d\d)\s+((?:Land Rover|Alfa Romeo|Aston Martin|Rolls[- ]Royce|Mercedes[- ]Benz)\b|\S+)\s+(.*?)\s+-\s+\w/i);
     const engine = T([...document.querySelectorAll('*')].find((e) => e.children.length === 0 && /\d\.\dL \d+Cyl/.test(e.textContent)));
     const odoBtn = [...document.querySelectorAll('main button')].find((b) => /In:/.test(T(b)));
