@@ -63,19 +63,21 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 | tekmetric-tire-lookup | "🛞 Tires" copies the tire size and opens U.S. AutoForce + NTW (GM_openInTab) | advisor PCs |
 | tekmetric-tire-to-estimate | "➕ Add to Tekmetric" on U.S. AutoForce / NTW tires (GM_setValue, nothing ordered) → fills a Tires line in the open job on that RO's Estimate tab; holds the tire ("🛞 Tire waiting" card, dock order 3) until a job editor is open. Fill only, advisor saves | advisor PCs |
 | tekmetric-bg-lpp | "🛡 BG LPP" fills the BG LPP Active Delivery Sheet PDF (pdf-lib) from today's BG jobs, saves it as a Customer Concern with the PDF as media, shows "coming due" next visit | advisor PCs |
-| tekmetric-alignment | Hunter alignment PDF → new Customer Concern "Alignment results (date)" + description + PDF on the vehicle's one open RO (VIN match) | Hunter alignment PC ("📐 Alignment" dock button, order 6) |
+| tekmetric-alignment | Hunter alignment PDF → new Customer Concern "Alignment results (date)" + description + PDF on the RO that's open on screen | Hunter alignment PC ("📐 Alignment" dock button, order 6) |
 
 ## Alignment results (tekmetric-alignment)
 - Flow (v2.0, owner's choice 12/22 after the shared-folder version kept failing to connect): everything runs on the Hunter PC in Chrome.
   WinAlign prints the "ExpressAlign" Before/Current page to PDF in `C:\Alignments` → tech clicks "📐 Alignment" and picks the PDF(s) →
-  pdf.js (main-thread worker via the second @require) → parse → find RO (nothing changed yet) → matched printouts go in sessionStorage
-  `sar-align-queue` (PDF as base64) → navigate to each RO and add the concern (same addConcern steps as BG LPP, dedupe on the first line).
+  pdf.js (main-thread worker via the second @require) → parse → printouts go in sessionStorage
+  `sar-align-queue` (PDF as base64) with the RO that's open → add the concern (same addConcern steps as BG LPP, dedupe on the first line).
   On-screen messages survive the page change via sessionStorage `sar-align-msgs`. `alignment/Remove old alignment setup.bat` undoes v1.0
   (AlignInbox share, 127.0.0.1:8770 helper, startup shortcut, send button). Don't bring back the network design.
 - PDF text order: per section ("Before Measurements" / "Current Measurements") 14 gauges, each = 2 spec limits (or `.....`) + reading:
   LF camber, caster, toe; RF camber, caster, toe; front total toe; steer ahead; LR camber, toe; RR camber, toe; rear total toe; thrust.
   The `R000346` in the corner is WinAlign's record number, NOT the Tekmetric RO.
-- RO lookup (read-only APIs, page session cookies): `/api/search/shop/<shop>?q=<VIN>&size=20` → `entities.customers.items[].vehicles[]` (vin, ymme, id);
+- v2.1 (owner's choice 12/28): the printout goes on the RO open on screen. The WinAlign printout has NO VIN, so the VIN
+  lookup below was removed; the button only shows on an RO. Old lookup notes, in case it's ever needed again:
+  RO lookup (read-only APIs, page session cookies): `/api/search/shop/<shop>?q=<VIN>&size=20` → `entities.customers.items[].vehicles[]` (vin, ymme, id);
   `/api/shop/<shop>/repair-orders?tab=0&customerId=<id>&repairOrderStatus=1,2,3&size=100` (1,2,3 = estimate / WIP / complete = not posted);
   match `vehicleDescription` to the vehicle's ymme. Exactly one → go; else red alert, nothing attached. `?q=<RO#>` also finds
   `entities.repairOrders.items[]` with `vehicle.id` (for the planned "RO number typed in WinAlign" option — not built yet, owner to send a sample).

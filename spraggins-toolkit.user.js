@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Spraggins Toolkit (all Tekmetric add-ons in one)
 // @namespace     spraggins-auto-repair
-// @version       1.17
+// @version       1.18
 // @description   Every Spraggins Tekmetric add-on in one script. Tampermonkey icon -> "Toolkit settings" to tick which ones this computer uses (Advisor, Tech, TV PC, Announcer PC, Payroll presets).
 // @match         https://shop.tekmetric.com/*
 // @match         https://shop.usautoforce.com/*
@@ -2473,7 +2473,7 @@ SAR_TOOLKIT.run('printer', function () {
 });
 
 // #############################################################################################
-// ##  Alignment button (Hunter PC)  —  from tekmetric-alignment.user.js v2.0 (copied unchanged)
+// ##  Alignment button (Hunter PC)  —  from tekmetric-alignment.user.js v2.1 (copied unchanged)
 // #############################################################################################
 SAR_TOOLKIT.run('alignment', function () {
 
@@ -2481,13 +2481,12 @@ SAR_TOOLKIT.run('alignment', function () {
   HOW IT WORKS (all on the Hunter computer, nothing on the network)
   - After the alignment, print the Before / Current measurements page in WinAlign to "Microsoft Print to PDF"
     and save it in C:\Alignments (any name).
-  - In Tekmetric (any page), click "📐 Alignment" in the ⠿ Tools box and pick the PDF (you can pick several).
-  - For each printout it reads the VIN and every Before / Current reading, writes the description with fixed rules
-    (no AI), finds the vehicle by VIN, and only goes ahead when that vehicle has exactly ONE open (not posted) RO.
-    Then it opens that RO and adds a Customer Concern  "Alignment results (<printout date>)" + the description,
-    with the PDF attached, and shows a green "Alignment added to RO …".
-  - It never guesses: no VIN, no open RO, more than one open RO, or a posted/locked RO -> a red message and
-    nothing is attached. Add that one by hand.
+  - In Tekmetric, open the vehicle's RO, click "📐 Alignment" in the ⠿ Tools box and pick the PDF.
+    The button only shows on an RO. The printout goes on THAT RO — make sure it's the right vehicle.
+  - It reads every Before / Current reading, writes the description with fixed rules (no AI) and adds a
+    Customer Concern  "Alignment results (<printout date>)" + the description, with the PDF attached, then shows
+    a green "Alignment added to RO …".
+  - A posted/locked RO or a printout it can't read -> a red message and nothing is attached. Add that one by hand.
   - Picking the same printout twice is safe: it sees the concern is already there and doesn't add it again.
 
   DESCRIPTION RULES (ALIGN_RULES below)
@@ -2499,6 +2498,7 @@ SAR_TOOLKIT.run('alignment', function () {
   - The steering wheel (steer ahead) is never mentioned. Says "client", never "customer".
 
   UPDATES:
+  - 2.1  Goes on the RO that's open on screen. No more VIN lookup (the WinAlign printout has no VIN).
   - 2.0  Runs on the Hunter computer with a "📐 Alignment" button (pick the PDF). No more TV computer helper,
          shared folder or send button.
   - 1.0  First version (TV computer + shared folder; VIN matching only).
@@ -2510,7 +2510,6 @@ SAR_TOOLKIT.run('alignment', function () {
 
   // ============== SETTINGS ==============
   const SHOPS = ['10130', '12649'];          // Longview (SAR1) + Tyler (SAR2)
-  const OPEN_STATUSES = '1,2,3';             // Estimate, Work-In-Progress, Complete = not posted yet
   const CONCERN_TITLE = 'Alignment results';
   const ALIGN_RULES = { toeAdjusted: 0.05, camberAdjusted: 0.2, eps: 0.0001 };
   // ======================================
@@ -2522,16 +2521,10 @@ SAR_TOOLKIT.run('alignment', function () {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const shopId = () => (location.pathname.match(/\/shop\/(\d+)/) || [])[1] || '';
-  const enc = encodeURIComponent;
   async function until(fn, ms = 10000, step = 250) {
     const t0 = Date.now();
     while (Date.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch {} await sleep(step); }
     return null;
-  }
-  async function api(path) {
-    const r = await fetch(path, { credentials: 'include', headers: { Accept: 'application/json' } });
-    if (!r.ok) throw new Error(`Tekmetric answered ${r.status}`);
-    return r.json();
   }
   const ss = {
     get: (k, d) => { try { return JSON.parse(sessionStorage.getItem(k)) ?? d; } catch { return d; } },
@@ -2687,34 +2680,13 @@ SAR_TOOLKIT.run('alignment', function () {
   }
 
   // ================= FIND THE RO (view only) =================
-  // VIN -> the vehicle(s) with that VIN -> each owner's ROs that aren't posted -> the ones for that vehicle.
-  // Exactly one = go. None or more than one = stop and say so.
-  // (RO number typed on the printout: to be added once a sample printout with it exists.)
-  const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
-  async function findRO(d) {
-    const shop = shopId();
-    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(d.vin)) return { ok: false, msg: 'There is no VIN on the alignment printout' };
-    const s = await api(`/api/search/shop/${shop}?q=${enc(d.vin)}&size=20`);
-    const vehicles = [];
-    const custs = [...((s.entities && s.entities.customers && s.entities.customers.items) || []), ...(s.top || []).filter((x) => x.type === 'customers')];
-    for (const c of custs) for (const v of (c.vehicles || [])) {
-      if (String((v.vin && v.vin.value) || '').toUpperCase() !== d.vin) continue;
-      if (vehicles.some((x) => x.vehId === v.id && x.customerId === c.id)) continue;
-      vehicles.push({ vehId: v.id, ymme: (v.ymme && v.ymme.value) || '', customerId: c.id, customer: (c.name && c.name.value) || '' });
-    }
-    if (!vehicles.length) return { ok: false, msg: `No vehicle with VIN ${d.vin} was found in Tekmetric` };
-    const open = [];
-    for (const cid of [...new Set(vehicles.map((v) => v.customerId))]) {
-      const list = await api(`/api/shop/${shop}/repair-orders?tab=0&customerId=${cid}&repairOrderStatus=${OPEN_STATUSES}&size=100`);
-      for (const ro of (list.content || [])) {
-        if (ro.postedDate || ro.deletedDate || ro.archivedDate) continue;
-        if (vehicles.some((v) => v.customerId === cid && norm(v.ymme) === norm(ro.vehicleDescription))) open.push(ro);
-      }
-    }
-    const what = vehicles[0].ymme || d.vehicle;
-    if (!open.length) return { ok: false, msg: `No open RO was found for the ${what} (VIN ${d.vin})` };
-    if (open.length > 1) return { ok: false, msg: `The ${what} has ${open.length} open ROs (${open.map((r) => r.repairOrderNumber).join(', ')}) — not sure which one` };
-    return { ok: true, roId: open[0].id, roNumber: open[0].repairOrderNumber, vehicle: open[0].vehicleDescription || what };
+  // The printout goes on the RO that is open on screen (no VIN lookup — WinAlign's printout has no VIN).
+  // RO number + vehicle come from the page title: "RO #42568: Client's 2015 GMC Acadia SLT - Estimate".
+  function roHere() {
+    const id = (location.pathname.match(/\/repair-orders\/(\d+)/) || [])[1];
+    if (!id) return null;
+    const m = document.title.match(/RO #(\d+):.*?'s\s+((?:19|20)\d\d\s+.*?)\s+-\s+\w[\w-]*\s*$/) || document.title.match(/RO #(\d+)/) || [];
+    return { roId: id, roNumber: m[1] || id, vehicle: m[2] || '' };
   }
 
   // ---------- add a Customer Concern on the RO's Estimate (same steps as BG LPP / Oil Sticker) ----------
@@ -2770,8 +2742,10 @@ SAR_TOOLKIT.run('alignment', function () {
     location.href = url;
   }
 
-  // 1) read each picked PDF and find its RO (nothing is changed yet)
+  // 1) read each picked PDF (nothing is changed yet); they all go on the RO that's open now
   async function pickFiles(files) {
+    const here = roHere();
+    if (!here) { say('alert', 'Open the RO for this vehicle first, then click 📐 Alignment.'); return; }
     btn.disabled = true;
     const jobs = [];
     try {
@@ -2782,12 +2756,8 @@ SAR_TOOLKIT.run('alignment', function () {
         let d;
         try { d = parseAlignmentText(await pdfLines(buf.slice(0))); } catch (e) { d = { ok: false, error: 'the PDF could not be opened' }; }
         if (!d.ok) { say('alert', `${f.name}: ${d.error}.`); continue; }
-        busy(`finding the open RO for the ${d.vehicle || d.vin}…`);
-        let found;
-        try { found = await findRO(d); } catch (e) { found = { ok: false, msg: `the Tekmetric search failed (${e.message}) — try again` }; }
-        if (!found.ok) { say('alert', `Alignment for ${d.vehicle || 'a vehicle'}: ${found.msg}.`); continue; }
         const concern = `${CONCERN_TITLE}${d.date ? ` (${d.date})` : ''}\n${describeAlignment(d)}`;
-        jobs.push({ name: f.name, b64: toB64(buf), concern, dupKey: concern.split('\n')[0], roId: found.roId, roNumber: found.roNumber, vehicle: found.vehicle, tries: 0 });
+        jobs.push({ name: f.name, b64: toB64(buf), concern, dupKey: concern.split('\n')[0], roId: here.roId, roNumber: here.roNumber, vehicle: here.vehicle, tries: 0 });
       }
     } finally { busy(''); btn.disabled = false; }
     if (!jobs.length) return;
@@ -2815,7 +2785,7 @@ SAR_TOOLKIT.run('alignment', function () {
         await sleep(1500);
         const res = await addConcern({ concern: job.concern, dupKey: job.dupKey, files: [new File([fromB64(job.b64)], job.name, { type: 'application/pdf' })] });
         busy('');
-        if (res.ok) next('ok', `Alignment ${res.existed ? 'was already on' : 'added to'} RO ${job.roNumber} – ${short(job.vehicle)}`);
+        if (res.ok) next('ok', `Alignment ${res.existed ? 'was already on' : 'added to'} RO ${job.roNumber}${job.vehicle ? ' – ' + short(job.vehicle) : ''}`);
         else if (/still open/.test(res.msg)) {   // don't leave the page with a half-filled box: stop here
           const left = q.length - 1;
           sessionStorage.removeItem(QUEUE_KEY);
@@ -2830,12 +2800,15 @@ SAR_TOOLKIT.run('alignment', function () {
   // ---------- the button ----------
   const wrap = document.createElement('div');
   wrap.id = 'jal-btn';
-  wrap.innerHTML = '<button class="go" title="Pick the WinAlign printout (PDF) to add to the vehicle\'s open RO">📐 Alignment</button>'
+  wrap.innerHTML = '<button class="go" title="Pick the WinAlign printout (PDF) to add to this RO">📐 Alignment</button>'
     + '<input type="file" accept="application/pdf,.pdf" multiple style="display:none">';
   const btn = wrap.querySelector('.go'), input = wrap.querySelector('input');
   btn.onclick = () => { input.value = ''; input.click(); };
   input.onchange = () => { const fs = [...input.files]; if (fs.length) pickFiles(fs); };
   sarDock(wrap, 6);
+  // only on an RO page (the printout goes on the RO that's open)
+  const showBtn = () => { wrap.style.display = roHere() ? '' : 'none'; };
+  showBtn(); setInterval(showBtn, 800);
 
   flushSaved();
   if (ss.get(QUEUE_KEY, []).length) setTimeout(run, 1500);

@@ -55,7 +55,7 @@ To change it later: Tampermonkey icon → **Toolkit settings**. The choice is sa
 | **Tire Lookup** — "🛞 Tires" button on the RO: copies the tire size and opens U.S. AutoForce / NTW (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-tire-lookup.user.js) |
 | **Tire to Estimate** — "➕ Add to Tekmetric" on each tire at U.S. AutoForce / NTW: back on the RO it fills a Tires line in the open job (brand, model, part #, size, load/speed, UTQG, warranty, qty, cost); the advisor clicks SAVE. Start from the 🛞 Tires button (needs Tire Lookup) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-tire-to-estimate.user.js) |
 | **BG LPP Sheet** — "🛡 BG LPP" button fills in the BG LPP Active Delivery Sheet (gas/diesel) from today's BG jobs, ready to print, and shows what's coming due next visit (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-bg-lpp.user.js) |
-| **Alignment Results** — "📐 Alignment" button: pick the Hunter alignment printout (PDF) and it is added to the vehicle's open RO as a Customer Concern "Alignment results" with a plain-English description and the PDF (see below) | The Hunter alignment computer | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-alignment.user.js) |
+| **Alignment Results** — "📐 Alignment" button: on the open RO, pick the Hunter alignment printout (PDF) and it is added to that RO as a Customer Concern "Alignment results" with a plain-English description and the PDF (see below) | The Hunter alignment computer | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-alignment.user.js) |
 
 Notes
 - BG LPP Sheet uses the blank BG sheets in the `bg` folder of this repository — don't rename or delete them.
@@ -72,15 +72,15 @@ Everything happens on the Hunter computer. There's no shared folder, helper or T
 
 1. Do **First time on a computer** (above) on the Hunter computer: Tampermonkey, then Developer mode.
 2. Install the **Spraggins Toolkit**. In **Toolkit settings**, pick the **Hunter PC** preset (or tick **Alignment button (Hunter PC)**), then click **Save and reload**. You can also install the separate **Alignment Results** script from the table above instead.
-3. Sign in to Tekmetric in Chrome on that computer and leave it open. The **⠿ Tools** box shows a purple **📐 Alignment** button on every Tekmetric page.
+3. Sign in to Tekmetric in Chrome on that computer and leave it open. The **⠿ Tools** box shows a purple **📐 Alignment** button whenever an RO is open.
 4. Make the folder `C:\Alignments`.
 
 ### Every alignment
 
 1. In WinAlign, print the **Before / Current Measurements** page. Choose **Microsoft Print to PDF** and save it in `C:\Alignments`. Any file name is fine.
-2. In Tekmetric, click **📐 Alignment** and pick the PDF. You can pick more than one.
-3. The script reads the VIN, finds the vehicle's open RO, and opens it. It adds a Customer Concern **"Alignment results (date)"** with the description and the PDF attached, then shows **✔ Alignment added to RO …** in green.
-   - It never guesses. If there's no VIN, no open RO, more than one open RO, or the RO is posted, it shows a **red message** and attaches nothing. Add that one by hand.
+2. In Tekmetric, open the vehicle's RO, click **📐 Alignment** and pick the PDF. It goes on the RO that's open, so check you're on the right one.
+3. The script reads the measurements and adds a Customer Concern **"Alignment results (date)"** with the description and the PDF attached, then shows **✔ Alignment added to RO …** in green.
+   - If the RO is posted or the PDF can't be read, it shows a **red message** and attaches nothing. Add that one by hand.
    - Picking the same PDF again is safe. It sees the concern is already there and doesn't add it twice.
 
 > Used the old version (shared folder + "Send alignment" button)? Run [`alignment/Remove old alignment setup.bat`](alignment/Remove%20old%20alignment%20setup.bat) on each computer where you ran a setup. It removes the share, the helper and the old desktop button.
