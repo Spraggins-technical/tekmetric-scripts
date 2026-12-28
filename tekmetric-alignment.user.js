@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Alignment Results (Hunter computer)
 // @namespace    spraggins-auto-repair
-// @version      2.2
+// @version      2.3
 // @description  Install on the Hunter alignment computer. "📐 Alignment" button on an open RO: pick the WinAlign printout (PDF) and it adds a Customer Concern "Alignment results" with a plain-English description and the PDF attached.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @require      https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js
@@ -33,6 +33,7 @@
   - The steering wheel (steer ahead) is never mentioned. Says "client", never "customer".
 
   UPDATES:
+  - 2.3  "The PDF could not be opened" now says why (PDF reader didn't load, empty file, or the reader's error) and the version.
   - 2.2  Concern is just "Alignment results" (no date/time); the description goes in the Finding box.
   - 2.1  Goes on the RO that's open on screen. No more VIN lookup (the WinAlign printout has no VIN).
   - 2.0  Runs on the Hunter computer with a "📐 Alignment" button (pick the PDF). No more TV computer helper,
@@ -280,6 +281,14 @@
     location.href = url;
   }
 
+  // Say why a PDF couldn't be read, so the red bar tells us what to fix on that computer
+  function whyNotOpened(e, buf) {
+    const ver = typeof GM_info !== 'undefined' && GM_info && GM_info.script ? ` [${GM_info.script.name.replace(/^Tekmetric - /, '')} ${GM_info.script.version}]` : '';
+    if (!buf || !buf.byteLength) return `the PDF file is empty (0 bytes) — WinAlign may still be saving it. Wait a few seconds and pick it again${ver}`;
+    if (typeof pdfjsLib === 'undefined') return `the PDF reader didn't load on this computer (Tampermonkey couldn't download it from cdn.jsdelivr.net). Reload the page and try again; if it keeps happening, this computer can't reach cdn.jsdelivr.net${ver}`;
+    return `the PDF could not be opened (${(e && (e.name || 'Error')) || 'Error'}: ${(e && e.message) || e}) — Chrome ${(navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?'}${ver}`;
+  }
+
   // 1) read each picked PDF (nothing is changed yet); they all go on the RO that's open now
   async function pickFiles(files) {
     const here = roHere();
@@ -292,7 +301,7 @@
         busy(`reading ${f.name}…`);
         const buf = await f.arrayBuffer();
         let d;
-        try { d = parseAlignmentText(await pdfLines(buf.slice(0))); } catch (e) { d = { ok: false, error: 'the PDF could not be opened' }; }
+        try { d = parseAlignmentText(await pdfLines(buf.slice(0))); } catch (e) { console.error('[Alignment] PDF read failed', e); d = { ok: false, error: whyNotOpened(e, buf) }; }
         if (!d.ok) { say('alert', `${f.name}: ${d.error}.`); continue; }
         const finding = describeAlignment(d);
         jobs.push({ name: f.name, b64: toB64(buf), concern: CONCERN_TITLE, finding, dupKey: finding, roId: here.roId, roNumber: here.roNumber, vehicle: here.vehicle, tries: 0 });

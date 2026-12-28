@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Spraggins Toolkit (all Tekmetric add-ons in one)
 // @namespace     spraggins-auto-repair
-// @version       1.19
+// @version       1.20
 // @description   Every Spraggins Tekmetric add-on in one script. Tampermonkey icon -> "Toolkit settings" to tick which ones this computer uses (Advisor, Tech, TV PC, Announcer PC, Payroll presets).
 // @match         https://shop.tekmetric.com/*
 // @match         https://shop.usautoforce.com/*
@@ -2473,7 +2473,7 @@ SAR_TOOLKIT.run('printer', function () {
 });
 
 // #############################################################################################
-// ##  Alignment button (Hunter PC)  —  from tekmetric-alignment.user.js v2.2 (copied unchanged)
+// ##  Alignment button (Hunter PC)  —  from tekmetric-alignment.user.js v2.3 (copied unchanged)
 // #############################################################################################
 SAR_TOOLKIT.run('alignment', function () {
 
@@ -2498,6 +2498,7 @@ SAR_TOOLKIT.run('alignment', function () {
   - The steering wheel (steer ahead) is never mentioned. Says "client", never "customer".
 
   UPDATES:
+  - 2.3  "The PDF could not be opened" now says why (PDF reader didn't load, empty file, or the reader's error) and the version.
   - 2.2  Concern is just "Alignment results" (no date/time); the description goes in the Finding box.
   - 2.1  Goes on the RO that's open on screen. No more VIN lookup (the WinAlign printout has no VIN).
   - 2.0  Runs on the Hunter computer with a "📐 Alignment" button (pick the PDF). No more TV computer helper,
@@ -2745,6 +2746,14 @@ SAR_TOOLKIT.run('alignment', function () {
     location.href = url;
   }
 
+  // Say why a PDF couldn't be read, so the red bar tells us what to fix on that computer
+  function whyNotOpened(e, buf) {
+    const ver = typeof GM_info !== 'undefined' && GM_info && GM_info.script ? ` [${GM_info.script.name.replace(/^Tekmetric - /, '')} ${GM_info.script.version}]` : '';
+    if (!buf || !buf.byteLength) return `the PDF file is empty (0 bytes) — WinAlign may still be saving it. Wait a few seconds and pick it again${ver}`;
+    if (typeof pdfjsLib === 'undefined') return `the PDF reader didn't load on this computer (Tampermonkey couldn't download it from cdn.jsdelivr.net). Reload the page and try again; if it keeps happening, this computer can't reach cdn.jsdelivr.net${ver}`;
+    return `the PDF could not be opened (${(e && (e.name || 'Error')) || 'Error'}: ${(e && e.message) || e}) — Chrome ${(navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?'}${ver}`;
+  }
+
   // 1) read each picked PDF (nothing is changed yet); they all go on the RO that's open now
   async function pickFiles(files) {
     const here = roHere();
@@ -2757,7 +2766,7 @@ SAR_TOOLKIT.run('alignment', function () {
         busy(`reading ${f.name}…`);
         const buf = await f.arrayBuffer();
         let d;
-        try { d = parseAlignmentText(await pdfLines(buf.slice(0))); } catch (e) { d = { ok: false, error: 'the PDF could not be opened' }; }
+        try { d = parseAlignmentText(await pdfLines(buf.slice(0))); } catch (e) { console.error('[Alignment] PDF read failed', e); d = { ok: false, error: whyNotOpened(e, buf) }; }
         if (!d.ok) { say('alert', `${f.name}: ${d.error}.`); continue; }
         const finding = describeAlignment(d);
         jobs.push({ name: f.name, b64: toB64(buf), concern: CONCERN_TITLE, finding, dupKey: finding, roId: here.roId, roNumber: here.roNumber, vehicle: here.vehicle, tries: 0 });
