@@ -72,6 +72,9 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
   `sar-align-queue` (PDF as base64) with the RO that's open → add the concern (same addConcern steps as BG LPP, dedupe on the first line).
   On-screen messages survive the page change via sessionStorage `sar-align-msgs`. `alignment/Remove old alignment setup.bat` undoes v1.0
   (AlignInbox share, 127.0.0.1:8770 helper, startup shortcut, send button). Don't bring back the network design.
+- Tekmetric loads its own pdf.js 5.x into `window.pdfjsLib` on RO pages. The standalone script (@grant none, page context)
+  must keep its own 3.11 copy (grabbed at start) and keep its `pdfjsWorker` off the page except while reading, or both readers
+  fail with "API version … does not match the Worker version …" (fixed in 2.4, 12/28). The toolkit is sandboxed, so it never clashed.
 - PDF text order: per section ("Before Measurements" / "Current Measurements") 14 gauges, each = 2 spec limits (or `.....`) + reading:
   LF camber, caster, toe; RF camber, caster, toe; front total toe; steer ahead; LR camber, toe; RR camber, toe; rear total toe; thrust.
   The `R000346` in the corner is WinAlign's record number, NOT the Tekmetric RO.

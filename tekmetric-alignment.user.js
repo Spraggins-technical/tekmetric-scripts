@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Alignment Results (Hunter computer)
 // @namespace    spraggins-auto-repair
-// @version      2.3
+// @version      2.4
 // @description  Install on the Hunter alignment computer. "📐 Alignment" button on an open RO: pick the WinAlign printout (PDF) and it adds a Customer Concern "Alignment results" with a plain-English description and the PDF attached.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @require      https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js
@@ -33,6 +33,8 @@
   - The steering wheel (steer ahead) is never mentioned. Says "client", never "customer".
 
   UPDATES:
+  - 2.4  Keeps its own PDF reader (pdf.js 3.11) apart from Tekmetric's (5.x). Fixes "The API version 5.1.91 does not
+         match the Worker version 3.11.174", and stops this script from breaking Tekmetric's own PDF viewer.
   - 2.3  "The PDF could not be opened" now says why (PDF reader didn't load, empty file, or the reader's error) and the version.
   - 2.2  Concern is just "Alignment results" (no date/time); the description goes in the Finding box.
   - 2.1  Goes on the RO that's open on screen. No more VIN lookup (the WinAlign printout has no VIN).
@@ -43,6 +45,18 @@
 
 (function () {
   'use strict';
+  // Our own pdf.js (the two @require lines), grabbed before anything else. Tekmetric loads its own, newer pdf.js (5.x)
+  // on RO pages into the same window.pdfjsLib, and either reader breaks if it picks up the other one's worker
+  // ("The API version … does not match the Worker version …"). So keep ours here, and take our worker off the page
+  // so Tekmetric's PDF viewer never sees it; it's put back only while this script opens a printout.
+  const PDFJS = typeof pdfjsLib !== 'undefined' && pdfjsLib && /^3\./.test(String(pdfjsLib.version)) ? pdfjsLib : null;
+  const PDFJS_WORKER = typeof pdfjsWorker !== 'undefined' && pdfjsWorker ? pdfjsWorker : null;
+  try {
+    if (PDFJS_WORKER) {
+      if (globalThis.pdfjsWorker === PDFJS_WORKER) delete globalThis.pdfjsWorker;
+      if (globalThis['pdfjs-dist/build/pdf.worker'] === PDFJS_WORKER) delete globalThis['pdfjs-dist/build/pdf.worker'];
+    }
+  } catch {}
   if (window.top !== window) return;
 
   // ============== SETTINGS ==============
@@ -106,7 +120,12 @@
 
   // ================= READ THE PRINTOUT =================
   async function pdfLines(buf) {
-    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+    if (!PDFJS) throw new Error('our PDF reader (pdf.js 3.11) did not load');
+    const had = Object.prototype.hasOwnProperty.call(globalThis, 'pdfjsWorker'), prev = globalThis.pdfjsWorker;
+    if (PDFJS_WORKER) globalThis.pdfjsWorker = PDFJS_WORKER;      // our worker, only while ours opens the file
+    let pdf;
+    try { pdf = await PDFJS.getDocument({ data: new Uint8Array(buf) }).promise; }
+    finally { if (PDFJS_WORKER) { if (had) globalThis.pdfjsWorker = prev; else delete globalThis.pdfjsWorker; } }
     const lines = [];
     for (let p = 1; p <= pdf.numPages; p++) {
       const tc = await (await pdf.getPage(p)).getTextContent();
@@ -285,7 +304,7 @@
   function whyNotOpened(e, buf) {
     const ver = typeof GM_info !== 'undefined' && GM_info && GM_info.script ? ` [${GM_info.script.name.replace(/^Tekmetric - /, '')} ${GM_info.script.version}]` : '';
     if (!buf || !buf.byteLength) return `the PDF file is empty (0 bytes) — WinAlign may still be saving it. Wait a few seconds and pick it again${ver}`;
-    if (typeof pdfjsLib === 'undefined') return `the PDF reader didn't load on this computer (Tampermonkey couldn't download it from cdn.jsdelivr.net). Reload the page and try again; if it keeps happening, this computer can't reach cdn.jsdelivr.net${ver}`;
+    if (!PDFJS) return `the PDF reader didn't load on this computer (Tampermonkey couldn't download it from cdn.jsdelivr.net). Reload the page and try again; if it keeps happening, this computer can't reach cdn.jsdelivr.net${ver}`;
     return `the PDF could not be opened (${(e && (e.name || 'Error')) || 'Error'}: ${(e && e.message) || e}) — Chrome ${(navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?'}${ver}`;
   }
 
