@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Spraggins Toolkit (all Tekmetric add-ons in one)
 // @namespace     spraggins-auto-repair
-// @version       1.22
+// @version       1.23
 // @description   Every Spraggins Tekmetric add-on in one script. Tampermonkey icon -> "Toolkit settings" to tick which ones this computer uses (Advisor, Tech, TV PC, Announcer PC, Payroll presets).
 // @match         https://shop.tekmetric.com/*
 // @match         https://shop.usautoforce.com/*
@@ -2283,7 +2283,7 @@ SAR_TOOLKIT.run('oil', function () {
 });
 
 // #############################################################################################
-// ##  Oil Sticker – PRINTER (DYMO PC only)  —  from tekmetric-sticker-printer.user.js v1.1 (copied unchanged)
+// ##  Oil Sticker – PRINTER (DYMO PC only)  —  from tekmetric-sticker-printer.user.js v1.2 (copied unchanged)
 // #############################################################################################
 SAR_TOOLKIT.run('printer', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
@@ -2399,11 +2399,26 @@ SAR_TOOLKIT.run('printer', function () {
     const d = await findDymo();
     if (!d) return dymoWhy;
     const xml = LABEL_XML.replace('<Text>03/27</Text>', `<Text>${esc(date)}</Text>`).replace('<Text>159,478</Text>', `<Text>${esc(miles)}</Text>`);
-    const body = new URLSearchParams({ printerName: d.printer, printParamsXml: '', labelXml: xml, labelSetXml: '' }).toString();
-    const r = await gm({ method: 'POST', url: `${d.base}/PrintLabel`, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, data: body, timeout: 20000 });
-    if (r && r.status === 200 && !/false|error/i.test(r.responseText)) return '';
+    const params = new URLSearchParams({ printerName: d.printer, printParamsXml: '', labelXml: xml, labelSetXml: '' });
+    const body = params.toString(), url = `${d.base}/PrintLabel`, FORM = 'application/x-www-form-urlencoded';
+    const good = (r) => r && r.status === 200 && !/false|error/i.test(r.responseText);
+    // Some Tampermonkey versions drop the Content-Type header; then DYMO answers 400 "Invalid form collection".
+    // So: 1) normal way, 2) same request with the type carried by the data itself, 3) straight from the page.
+    const tries = [
+      () => gm({ method: 'POST', url, headers: { 'Content-Type': FORM }, data: body, timeout: 20000 }),
+      () => gm({ method: 'POST', url, headers: { 'Content-Type': FORM }, data: new Blob([body], { type: FORM }), timeout: 20000 }),
+      async () => { try { const ac = new AbortController(); setTimeout(() => ac.abort(), 20000);
+        const x = await fetch(url, { method: 'POST', body: params, signal: ac.signal });
+        return { status: x.status, responseText: await x.text() }; } catch (e) { return { status: 0, responseText: 'page could not reach DYMO: ' + e.message }; } },
+    ];
+    let r = null;
+    for (const t of tries) {
+      r = await t();
+      if (good(r)) return '';
+      if (r && r.status === 200) break;   // DYMO took the request but said no (printer off, out of labels) — don't print twice
+    }
     dymo = null;   // look again next time
-    return `DYMO said: ${r ? (r.status + ' ' + (r.responseText || '').slice(0, 120)) : 'no answer'}`;
+    return `DYMO said: ${r ? (r.status + ' ' + (r.responseText || '').slice(0, 300)) : 'no answer'}`;
   }
 
   // ---------- 2. Browser printing (backup) ----------
