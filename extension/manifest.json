@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Spraggins Shop Tools",
   "short_name": "Spraggins Tools",
-  "version": "1.0.0",
-  "description": "Spraggins Auto Repair's Tekmetric add-ons: follow-up list, reviews, tire lookup, BG LPP sheets, oil stickers, alignment, shop TV.",
+  "version": "1.0.1",
+  "description": "Spraggins Auto Repair shop helpers: follow-up list, reviews, tire lookup, BG LPP sheets, oil stickers, alignment, shop TV.",
   "icons": { "16": "icon-16.png", "48": "icon-48.png", "128": "icon-128.png" },
   "action": {
     "default_title": "Spraggins Shop Tools",
