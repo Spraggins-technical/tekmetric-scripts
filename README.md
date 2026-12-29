@@ -48,7 +48,7 @@ To change it later: Tampermonkey icon → **Toolkit settings**. The choice is sa
 | **Sheet Announcer** — reads out new rows typed in the Shop TV Board sheet — "Announce" tab for Longview, "Announce Tyler" for Tyler | The announcement PC (NOT the TV computer) | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-sheet-announcer.user.js) |
 | **RO Status Announcer** — watches the Job Board and plays a soft chime when an RO's label changes: one tone = Ready For Q/C, two tones = Finished checking (no voice) | The office PC (Tech Board or Job Board open) | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-status-announcer.user.js) |
 | **Oil Sticker** — "🖨 Oil Sticker" button on every Longview RO (hidden at Tyler): next oil change date (+6 months) and mileage (+5,000, diesel +7,500), sent to the sticker printer | Every shop computer | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-oil-sticker.user.js) |
-| **Sticker Printer** — prints the stickers on the DYMO LabelWriter (uses DYMO Connect; backup: Chrome printing) | ONLY the computer with the DYMO (the TV computer) | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-sticker-printer.user.js) |
+| **Sticker Printer** — prints the stickers on the DYMO LabelWriter (uses DYMO Connect; never the normal printer) | ONLY the computer with the DYMO (the TV computer) | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-sticker-printer.user.js) |
 | **Payroll Tally** — billed vs total hours per tech for payroll, with Print / Excel / CSV | The computer that does payroll | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-payroll-tally.user.js) |
 | **Follow Up** — "📞 Follow Up" call list from the Declined Jobs report: biggest dollars first, phone lookup, shared "Called" + note (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-follow-up.user.js) |
 | **Ask for a Review** — "⭐ Review" button on the RO types a thank-you + Google review link into the Chat (advisor presses Send) (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-review-request.user.js) |
@@ -62,7 +62,7 @@ Notes
 - The announcers need one click on the Tekmetric page after it opens (Chrome blocks sound until then), unless Chrome is started with `--autoplay-policy=no-user-gesture-required`.
 - Don't put the New Vehicle Announcer on the TV computer — TV Mode already announces.
 - Sticker Printer: keep a Tekmetric page open on the DYMO computer (TV mode is fine). Test it from the Tampermonkey icon → "Print a test sticker".
-  If DYMO Connect can't be reached it prints through Chrome instead — add `--kiosk-printing` to that computer's Chrome startup shortcut and make the DYMO (30334 labels) the default printer so nothing pops up.
+  If the DYMO can't be found, nothing prints and a red bar on that computer says why (DYMO Connect not running, or no LabelWriter plugged in). Since 1.1 it never falls back to the normal printer.
 
 ## Alignment results: Hunter machine → Tekmetric
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Spraggins Toolkit (all Tekmetric add-ons in one)
 // @namespace     spraggins-auto-repair
-// @version       1.21
+// @version       1.22
 // @description   Every Spraggins Tekmetric add-on in one script. Tampermonkey icon -> "Toolkit settings" to tick which ones this computer uses (Advisor, Tech, TV PC, Announcer PC, Payroll presets).
 // @match         https://shop.tekmetric.com/*
 // @match         https://shop.usautoforce.com/*
@@ -2283,7 +2283,7 @@ SAR_TOOLKIT.run('oil', function () {
 });
 
 // #############################################################################################
-// ##  Oil Sticker – PRINTER (DYMO PC only)  —  from tekmetric-sticker-printer.user.js v1.0 (copied unchanged)
+// ##  Oil Sticker – PRINTER (DYMO PC only)  —  from tekmetric-sticker-printer.user.js v1.1 (copied unchanged)
 // #############################################################################################
 SAR_TOOLKIT.run('printer', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
@@ -2296,9 +2296,11 @@ SAR_TOOLKIT.run('printer', function () {
   - Printing, in this order:
       1. DYMO Connect (installed with the DYMO software) — prints your real "LUBE STICKER" label on the
          LabelWriter, silently, with the new date and mileage. Nothing pops up.
-      2. Backup: prints a copy of the same design through Chrome to this computer's DEFAULT printer.
-         For that to be silent, Chrome must be started with  --kiosk-printing  (add it to the TV startup
-         shortcut next to --autoplay-policy) and the DYMO must be the default printer, set to 30334 labels.
+      2. Backup (OFF since 1.1 — it sent stickers to the normal printer): prints the same design through
+         Chrome to this computer's DEFAULT printer. Turn it on only with METHOD = 'auto' below, and only if
+         the DYMO is the default printer, set to 30334 labels.
+  - If the DYMO can't be found, nothing prints and a red bar says why (DYMO software not running, or
+    no LabelWriter plugged in).
   - Test: click the Tampermonkey icon → "Print a test sticker".
   - Only prints stickers sent from the shop set in PRINT_SHOP (so Tyler's stickers never print in Longview).
 */
@@ -2309,7 +2311,7 @@ SAR_TOOLKIT.run('printer', function () {
 
   // ================= SETTINGS =================
   const PRINT_SHOP  = '10130';   // Tekmetric shop id whose stickers print here (10130 = SAR1 Longview). '' = any shop.
-  const METHOD      = 'auto';    // 'auto' (DYMO, then browser), 'dymo' (DYMO only) or 'browser' (browser only)
+  const METHOD      = 'dymo';    // 'dymo' (DYMO only — never the normal printer), 'auto' (DYMO, then browser) or 'browser'
   const CHECK_SEC   = 8;         // how often to look for new stickers
   const MAX_AGE_MIN = 15;        // ignore requests older than this (e.g. sent while this computer was off)
   const SHEET_ID    = '1lrxZhCwyhs8T3H_lBf3tv-sCReHQ46XvkksJ2EDfE0g';
@@ -2369,13 +2371,16 @@ SAR_TOOLKIT.run('printer', function () {
 
   // ---------- 1. DYMO Connect web service ----------
   let dymo = null;   // { base, printer }
+  let dymoWhy = '';
   async function findDymo() {
     if (dymo) return dymo;
+    let service = false;
     for (const host of ['127.0.0.1', 'localhost']) {
       for (let port = 41951; port <= 41960; port++) {
         const base = `https://${host}:${port}/DYMO/DLS/Printing`;
         const st = await gm({ method: 'GET', url: `${base}/StatusConnected`, timeout: 1500 });
         if (!st || st.status !== 200 || !/true/i.test(st.responseText)) continue;
+        service = true;
         const pr = await gm({ method: 'GET', url: `${base}/GetPrinters` });
         const xml = pr && pr.status === 200 ? pr.responseText.replace(/^"|"$/g, '').replace(/\\"/g, '"') : '';
         const printers = [...xml.matchAll(/<LabelWriterPrinter>([\s\S]*?)<\/LabelWriterPrinter>/g)].map((m) => ({
@@ -2386,11 +2391,13 @@ SAR_TOOLKIT.run('printer', function () {
         if (pick) { dymo = { base, printer: pick.name }; return dymo; }
       }
     }
+    dymoWhy = service ? 'the DYMO software is running, but no DYMO LabelWriter is plugged into this computer (or it is turned off)'
+      : 'the DYMO Connect software is not running on this computer';
     return null;
   }
   async function printDymo(date, miles) {
     const d = await findDymo();
-    if (!d) return 'DYMO Connect service not found';
+    if (!d) return dymoWhy;
     const xml = LABEL_XML.replace('<Text>03/27</Text>', `<Text>${esc(date)}</Text>`).replace('<Text>159,478</Text>', `<Text>${esc(miles)}</Text>`);
     const body = new URLSearchParams({ printerName: d.printer, printParamsXml: '', labelXml: xml, labelSetXml: '' }).toString();
     const r = await gm({ method: 'POST', url: `${d.base}/PrintLabel`, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, data: body, timeout: 20000 });

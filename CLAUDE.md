@@ -57,7 +57,7 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 | tekmetric-status-announcer | Soft chime (no voice) when a Job Board label changes: one tone = Ready For Q/C, two = Finished checking; same loudness as the New Vehicle chime; reads the Job Board in a hidden frame every minute (works from the Tech Board too). Toolkit: own checkbox, no preset | office PC |
 | tekmetric-inspection-helper | History Checkover + Measurements on the Inspections tab (see rules below) | tech/advisor PCs |
 | tekmetric-oil-sticker | "🖨 Oil Sticker" sender; also adds Customer Concern "Next oil change due" (Longview only) | every PC |
-| tekmetric-sticker-printer | Prints the stickers on the DYMO at the TV PC (DYMO Connect web service, HTML backup) | TV PC only |
+| tekmetric-sticker-printer | Prints the stickers on the DYMO at the TV PC (DYMO Connect web service only; the Chrome-print backup is off since 1.1 because it went to the normal printer) | TV PC only |
 | tekmetric-follow-up | "📞 Follow Up" call list from Reports → Declined Jobs (Marketable), shared "Called" notes | advisor PCs |
 | tekmetric-review-request | "⭐ Review" types a thank-you + Google review link into the RO Chat (advisor presses Send) | advisor PCs |
 | tekmetric-tire-lookup | "🛞 Tires" copies the tire size and opens U.S. AutoForce + NTW (GM_openInTab) | advisor PCs |
