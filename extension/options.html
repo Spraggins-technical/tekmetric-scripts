@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Spraggins Shop Tools – settings</title>
+  <link rel="icon" href="icon-16.png">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main class="box">
+    <h1><img src="icon-48.png" alt=""> Spraggins Shop Tools</h1>
+    <p class="sub">Pick what this computer uses. Saved on this computer only (this Chrome profile).</p>
+
+    <h2>Presets</h2>
+    <div class="presets" id="presets"></div>
+
+    <h2>Features</h2>
+    <div class="list" id="list"></div>
+
+    <p class="note">If this computer still has Tampermonkey with the Spraggins Toolkit or a separate Tekmetric script for a ticked
+      feature, turn that script off in Tampermonkey, or the feature runs twice.</p>
+    <p class="note" id="first" hidden>Nothing is picked yet. If this computer used the Tampermonkey Toolkit before, you can also just open
+      Tekmetric once: its old choice is copied over by itself.</p>
+
+    <div class="row">
+      <button id="none">Untick all</button>
+      <span><span id="msg" class="msg"></span> <button id="save" class="go">Save and reload</button></span>
+    </div>
+
+    <p class="foot">Version <span id="ver"></span> · <a href="privacy.html" target="_blank">What this extension stores and sends</a></p>
+  </main>
+  <script src="features.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

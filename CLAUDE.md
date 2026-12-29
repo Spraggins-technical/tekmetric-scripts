@@ -44,6 +44,20 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
    toolkit's version. A new script also needs a line in the build's `$features` list and in a preset if it fits.
    Presets only apply when clicked, so PCs set up earlier won't get a new feature: give it `with='<id>'` to run wherever that feature is ticked.
    Each computer's ticked features are saved in localStorage `sar-toolkit-features`. Change them from the Tampermonkey menu: "Toolkit settings".
+9. **Chrome extension** (`extension/`, "Spraggins Shop Tools", MV3) is the same Toolkit without Tampermonkey. After
+   `build-toolkit.ps1`, also run `powershell -ExecutionPolicy Bypass -File .\extension\build-extension.ps1`: it reads the
+   `$features` list and presets from build-toolkit.ps1, copies each script unchanged into `extension/toolkit.js`, writes
+   `features.js`, and raises manifest.json's version when anything changed. Hand-written: `gm-shim.js` (GM_* stand-ins:
+   network → `background.js` fetch, values → chrome.storage.local `gm:<key>`, menu commands → toolbar pop-up),
+   `loader.js` (which features run; ticked list in chrome.storage.local `sar-toolkit-features`, copied once from the
+   page's localStorage on PCs that had the Tampermonkey Toolkit), Options page = "Toolkit settings". pdf-lib 1.17.1 and
+   pdf.js 3.11.174 are bundled in `extension/lib` (no remote code allowed). The blank BG sheets are copied from `bg/`
+   into `extension/bg` by the build, and background.js answers BG LPP's raw.githubusercontent.com download from there,
+   so GitHub needs no permission. `host_permissions` is kept to exactly: shop.tekmetric.com, shop.usautoforce.com,
+   order.ntw.com, docs.google.com, https://127.0.0.1, https://localhost (DYMO Connect is https only); `permissions` is
+   only `storage`. A new site a script talks to (`@connect`) makes the build warn: add it to manifest.json
+   `host_permissions` and to `extension/PRIVACY.md` + `privacy.html` only if the owner agrees.
+   `extension/make-zip.ps1` makes `spraggins-tools.zip` for the Chrome Web Store (git-ignored).
 
 ## Scripts
 | File | What it does | Runs on |

@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Spraggins Shop Tools",
+  "short_name": "Spraggins Tools",
+  "version": "1.0.0",
+  "description": "Spraggins Auto Repair's Tekmetric add-ons: follow-up list, reviews, tire lookup, BG LPP sheets, oil stickers, alignment, shop TV.",
+  "icons": { "16": "icon-16.png", "48": "icon-48.png", "128": "icon-128.png" },
+  "action": {
+    "default_title": "Spraggins Shop Tools",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icon-16.png", "48": "icon-48.png" }
+  },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://shop.tekmetric.com/*",
+    "https://shop.usautoforce.com/*",
+    "https://order.ntw.com/*",
+    "https://docs.google.com/*",
+    "https://127.0.0.1/*",
+    "https://localhost/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://shop.tekmetric.com/*"],
+      "js": ["lib/pdf-lib.min.js", "lib/pdf.min.js", "lib/pdf.worker.min.js", "gm-shim.js", "features.js", "loader.js", "toolkit.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://shop.usautoforce.com/*", "https://order.ntw.com/*"],
+      "js": ["gm-shim.js", "features.js", "loader.js", "toolkit.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Spraggins Shop Tools – privacy</title>
+  <link rel="icon" href="icon-16.png">
+  <link rel="stylesheet" href="options.css">
+  <style>.box { max-width: 640px; } li { margin: 4px 0; } h2 { margin-top: 20px; }</style>
+</head>
+<body>
+  <main class="box">
+    <h1><img src="icon-48.png" alt=""> Privacy note</h1>
+    <p>This extension is made by Spraggins Auto Repair (Longview and Tyler, TX) for its own staff. It only runs on
+      Tekmetric (shop.tekmetric.com) and the U.S. AutoForce (shop.usautoforce.com) and NTW (order.ntw.com) tire sites,
+      using the shop's own logins. It has no ads, no tracking and no analytics, and it sends nothing to the extension's maker.</p>
+
+    <h2>What it reads</h2>
+    <ul>
+      <li><b>Tekmetric pages and data</b>, with the shop's own login: repair orders, inspections, estimates and job history,
+        the Job Board and Tech Board, and reports (declined jobs, technician hours). This is used to fill in forms on screen,
+        count hours, and build the follow-up call list.</li>
+      <li><b>U.S. AutoForce and NTW pages</b>: the tire picked on screen (brand, model, part number, size, cost), to add it to a Tekmetric estimate.</li>
+      <li><b>The shop's Google Sheet</b> (docs.google.com): TV notes, announcements, oil sticker requests, follow-up notes and BG plan records.</li>
+      <li><b>Alignment printouts</b> (PDF files a technician picks on this computer), to write up the alignment results.</li>
+      <li><b>Blank BG delivery sheet PDFs</b>, which are included inside the extension (nothing is downloaded).</li>
+    </ul>
+
+    <h2>What it sends, and where</h2>
+    <ul>
+      <li><b>Tekmetric</b>: the text and PDFs it fills into a repair order (customer concerns, inspection findings, chat
+        messages, tire lines). Nothing is saved to a repair order, and no chat message is sent, unless an employee clicks Save or Send.</li>
+      <li><b>The shop's Google Form</b> (docs.google.com), which writes to the shop's Google Sheet:
+        <ul>
+          <li>oil sticker requests: shop, RO number, due date, due mileage</li>
+          <li>follow-up call notes: shop, RO number, called yes/no, the note typed</li>
+          <li>BG Lifetime Protection Plan records: shop, VIN, RO number, date, odometer, services and next-due miles (no client names)</li>
+        </ul></li>
+      <li><b>This computer</b> (https://127.0.0.1 / https://localhost): oil sticker labels to the DYMO Connect label-printer software.</li>
+    </ul>
+    <p>Nothing is sent anywhere else. Alignment printouts go only onto the repair order in Tekmetric.</p>
+
+    <h2>What it stores (on this computer only)</h2>
+    <ul>
+      <li>Which tools this computer uses (Chrome extension storage).</li>
+      <li>A tire picked on a tire site and the repair order it's for, until it's added to the estimate or expires.</li>
+      <li>Small working notes in the Tekmetric page's own browser storage: tool-dock position, hours tallies, follow-up list
+        settings, BG plan next-due miles, alignment printouts waiting to be attached, shop TV settings.</li>
+    </ul>
+    <p>The PDF tools it uses (pdf-lib and Mozilla pdf.js) and the blank BG sheets are included in the extension. It does not load code from the internet.</p>
+  </main>
+</body>
+</html>

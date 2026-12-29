@@ -25,6 +25,16 @@ To change it later: Tampermonkey icon → **Toolkit settings**. The choice is sa
 
 > The separate scripts below still work and still update. Use either the Toolkit or the separate scripts on a computer, not both for the same feature.
 
+## 🧩 Chrome extension: Spraggins Shop Tools (being tested)
+
+The `extension/` folder is the same Toolkit as a Chrome extension (no Tampermonkey needed). Same features, same presets;
+the settings are the extension's **Options** page (puzzle-piece icon → Spraggins Shop Tools → ⚙ Toolkit settings).
+Don't run it on a computer together with Tampermonkey's Toolkit, or every feature runs twice.
+
+- After changing a script: run `build-toolkit.ps1` as usual, then `powershell -ExecutionPolicy Bypass -File .\extension\build-extension.ps1`.
+- For the Chrome Web Store: `powershell -ExecutionPolicy Bypass -File .\extension\make-zip.ps1` makes `spraggins-tools.zip`.
+- What it stores and sends: [extension/PRIVACY.md](extension/PRIVACY.md).
+
 ## First time on a computer
 
 1. Install the **Tampermonkey** extension (Chrome Web Store or Edge Add-ons).
