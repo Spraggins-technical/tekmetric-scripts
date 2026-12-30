@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Appointment Reminders (advisor texts tomorrow's clients)
 // @namespace    spraggins-auto-repair
-// @version      1.3
+// @version      1.4
 // @description  Every weekday afternoon (2:00 PM by default) a banner reminds the advisors to text tomorrow's clients. "Send reminders" opens tomorrow on the Appointments calendar, lists who to text, and "Text" opens Tekmetric's own texting box with the reminder typed in — the advisor presses Send. A shared lock in the Shop TV Board sheet keeps two advisors from working the list at the same time or texting anyone twice.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        GM_xmlhttpRequest
@@ -246,13 +246,13 @@
   async function readDay(day) {
     for (let i = 0; i < 60 && !calLabelOk(day); i++) await sleep(250);
     if (!calLabelOk(day)) return null;
-    // wait for the boxes to load and settle: at least 3 s, then the same count twice in a row; an empty-looking day
-    // gets up to 10 s (a slow PC may still be loading)
+    // wait for the boxes to load and settle: at least 3 s, then the same count twice in a row. The calendar can take
+    // over 10 s to draw its boxes, so an empty-looking day waits up to 25 s before it counts as empty.
     let n = -1;
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 36; i++) {
       await sleep(700);
       const c = document.querySelectorAll('.rbc-event').length;
-      if (c === n && i >= 4 && (c > 0 || i >= 13)) break;
+      if (c === n && i >= 4 && (c > 0 || i >= 35)) break;
       n = c;
     }
     const recs = await pageRecords();
@@ -415,7 +415,7 @@
     }).join('');
     const left = toSend.filter((a) => !st.sent[a.id]).length;
     p.querySelector('.bd').innerHTML = head + lines +
-      (own ? `<div class="ft">${left ? `<button class="fin">I'm finished (${left} not sent)</button>` : ''}<span class="note">Nothing is sent by this list: press Send in Tekmetric's texting box. Message wording: extension Options.</span></div>` : '');
+      (own ? `<div class="ft">${left ? `<button class="fin">I'm finished (${left} not sent)</button>` : ''}${!list.length ? '<button class="rd">Read the calendar again</button>' : ''}${!toSend.length ? '<button class="fin">Nothing to send</button>' : ''}<span class="note">Nothing is sent by this list: press Send in Tekmetric's texting box. Message wording: extension Options.</span></div>` : '');
     p.querySelectorAll('.ln').forEach((ln) => {
       const a = list.find((x) => x.id === ln.dataset.id);
       const mk = ln.querySelector('.mk');
@@ -424,7 +424,10 @@
     });
     const tk = p.querySelector('.tk'); if (tk) tk.onclick = () => { panelState = null; startRun(true); };
     const fin = p.querySelector('.fin'); if (fin) fin.onclick = () => finish(true);
-    if (own && !left && st.status !== 'done' && !panelState.doneSent) finish(false);
+    const rd = p.querySelector('.rd'); if (rd) rd.onclick = () => { const r = getRun(); if (r) { r.appts = {}; setRun(r); } panelState = null; continueRun(); };
+    // all sent → done by itself. An EMPTY list never finishes by itself (a calendar that hadn't loaded would otherwise
+    // mark the day done on every PC): the advisor clicks "Nothing to send".
+    if (own && list.length && toSend.length && !left && st.status !== 'done' && !panelState.doneSent) finish(false);
   }
 
   let finishing = false;
@@ -433,7 +436,8 @@
     const st = panelState && panelState.st; if (!st || !iOwn(st)) return;
     const toSend = allAppts(run).filter((a) => !a.skip);
     const sent = toSend.filter((a) => st.sent[a.id]).length;
-    if (early && !confirm(`Finish with ${toSend.length - sent} not sent? Nobody will be reminded about those.`)) return;
+    if (early && !confirm(toSend.length ? `Finish with ${toSend.length - sent} not sent? Nobody will be reminded about those.`
+      : 'No appointments to text were found. Mark these reminders as done for everyone?')) return;
     finishing = true; panelState.doneSent = true;
     await post({ type: 'done', shop: run.shop, forDate: run.forDate, advisor: await whoAmI(), pc: PC, time: Date.now(), sent, total: toSend.length });
     finishing = false;
