@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Appointment Reminders (advisor texts tomorrow's clients)
 // @namespace    spraggins-auto-repair
-// @version      1.5
+// @version      1.6
 // @description  Every weekday afternoon (2:00 PM by default) a banner reminds the advisors to text tomorrow's clients. "Send reminders" opens tomorrow on the Appointments calendar, lists who to text, and "Text" opens Tekmetric's own texting box with the reminder typed in — the advisor presses Send. A shared lock in the Shop TV Board sheet keeps two advisors from working the list at the same time or texting anyone twice.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        GM_xmlhttpRequest
@@ -193,6 +193,7 @@
         if (!owner) { owner = r; last = r.fts; started = r.fts; }
         else if (r.pc === owner.pc) last = Math.max(last, r.fts);
         else if (r.fts - last > EXPIRE_MS && !done) { owner = r; last = r.fts; started = r.fts; }   // took over a stopped batch
+        else if (r.takeover && r.advisor && r.advisor === owner.advisor && !done) { owner = r; last = r.fts; }   // same advisor, other computer
       } else if (r.type === 'sent') {
         const id = String(r.appointmentId);
         if (!sent[id]) sent[id] = r;
@@ -205,6 +206,8 @@
     return { status, owner, last, started, sent, done, sentCount: Object.keys(sent).length, ok: rows.ok !== false };
   }
   const iOwn = (st) => !!(st.owner && st.owner.pc === PC && st.status === 'active');
+  // the claim is in this advisor's own name but from another computer/browser (or this browser lost its id)
+  const mineElsewhere = (st) => !!(st.owner && st.owner.pc !== PC && me && st.owner.advisor === me && st.status === 'active');
 
   // ================= READ THE APPOINTMENTS ON THE CALENDAR (display only) =================
   // Each calendar box (.rbc-event) carries Tekmetric's own appointment record (React props): id, startTime, status,
@@ -300,9 +303,10 @@
   // "Send reminders" / "Take over" clicked
   async function startRun(takeover) {
     const shop = shopId(), set = settings(), b = batchFor(new Date(), set);
+    await whoAmI();
     const rows = await readSheet(true);
     const st = batchState(rows, shop, b.forDate, Date.now());
-    if (st.status === 'active' && st.owner.pc !== PC) { flash(`${st.owner.advisor || 'Another advisor'} already started these (${clock(st.started)}).`); refreshBanner(true); return; }
+    if (st.status === 'active' && st.owner.pc !== PC && !(takeover && mineElsewhere(st))) { flash(`${st.owner.advisor || 'Another advisor'} already started these (${clock(st.started)}).`); refreshBanner(true); return; }
     if (st.status === 'stale' && !takeover && st.owner.pc !== PC) { refreshBanner(true); return; }
     if (st.status === 'done' && !takeover) { flash(`Reminders were already sent by ${st.done.advisor || 'another advisor'} at ${clock(st.done.fts)}.`); refreshBanner(true); return; }
     const advisor = await whoAmI();
@@ -401,6 +405,7 @@
     let head = '';
     if (st.status === 'done') head = `<div class="st ok">✔ Reminders sent by ${esc(st.done.advisor || '?')} at ${clock(st.done.fts)} (${st.done.sent} of ${st.done.total}). Read only.</div>`;
     else if (own) head = `<div class="st me">You're sending these · ${nSent} of ${toSend.length} sent</div>`;
+    else if (mineElsewhere(st)) head = `<div class="st lock">You started these at ${clock(st.started)} on another computer or browser. <button class="tk">Continue here</button></div>`;
     else if (st.owner && st.status === 'active') head = `<div class="st lock">🔒 ${esc(st.owner.advisor || 'Another advisor')} already started these (${clock(st.started)}). Read only.</div>`;
     else if (st.owner) head = `<div class="st lock">${esc(st.owner.advisor || 'Another advisor')} stopped at ${clock(st.last)} (${nSent} of ${toSend.length} sent). <button class="tk">Take over</button></div>`;
     const lines = run.days.map((d) => {
@@ -562,6 +567,7 @@
   // A plain clock check in the page once a minute — no background alarms, and it reads only the Reminders tab.
   const HIDE = 'sar-rem-hide';
   async function refreshBanner(fresh) {
+    await whoAmI();
     const set = settings(), now = new Date();
     const old = document.getElementById('sar-rem-ban');
     if (!inShop() || !reminderDue(now, set)) { if (old) old.remove(); return; }
@@ -575,6 +581,7 @@
     if (!st.ok && st.status === 'none') { if (old) old.remove(); return; }    // sheet unreachable: say nothing rather than something wrong
     if (st.status === 'done') { cls = 'ok'; html = st.done.total ? `✔ Reminders sent by ${who(st.done)} at ${clock(st.done.fts)} (${st.done.sent} of ${st.done.total})` : `✔ No reminders to send (checked by ${who(st.done)} at ${clock(st.done.fts)})`; }
     else if (st.status === 'active' && st.owner.pc === PC) { cls = 'busy'; html = `You're sending reminders (started ${clock(st.started)}) <button class="go">Open the list</button>`; }
+    else if (mineElsewhere(st)) { cls = 'busy'; html = `You started reminders at ${clock(st.started)} on another computer or browser <button class="tk">Continue here</button>`; }
     else if (st.status === 'active') { cls = 'busy'; html = `${who(st.owner)} is sending reminders (started ${clock(st.started)})`; }
     else if (st.status === 'stale') { cls = 'todo'; html = `${who(st.owner)} started reminders at ${clock(st.started)} but stopped (${st.sentCount} sent) <button class="tk">Take over</button>`; }
     else html = `${esc(batchLabel(b))}'s appointment reminders haven't been sent. <button class="go">Send reminders</button>`;
@@ -637,10 +644,12 @@
   wrap.innerHTML = '<button class="go">📨 Reminders</button>';
   sarDock(wrap, 8);
   wrap.querySelector('.go').onclick = async () => {
+    await whoAmI();
     if (document.getElementById('sar-rem-pan')) { document.getElementById('sar-rem-pan').classList.remove('min'); return; }
     const set = settings(), b = batchFor(new Date(), set);
     const st = batchState(await readSheet(true), shopId(), b.forDate, Date.now());
     if (st.status === 'active' && st.owner.pc === PC && getRun()) return continueRun();
+    if (mineElsewhere(st)) return startRun(true);
     if (st.status === 'active' && st.owner.pc !== PC) return flash(`${st.owner.advisor || 'Another advisor'} already started these (${clock(st.started)}).`);
     if (st.status === 'stale' && st.owner.pc !== PC) { if (confirm(`${st.owner.advisor || 'Another advisor'} started these at ${clock(st.started)} and stopped. Take over?`)) startRun(true); return; }
     if (st.status === 'done') return flash(`✔ Reminders for ${batchLabel(b)} were sent by ${st.done.advisor || '?'} at ${clock(st.done.fts)} (${st.done.sent} of ${st.done.total}).`);
