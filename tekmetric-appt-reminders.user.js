@@ -95,7 +95,8 @@
       if (set.friSat) days.push(addDays(today, 1));
       if (set.friMon || !set.friSat) days.push(addDays(today, 3));
     }
-    return { forDate: ymd(next), days: days.map(ymd) };
+    let tag = ''; try { tag = TEST ? localStorage.getItem('sar-rem-testrun') || '' : ''; } catch {}
+    return { forDate: ymd(next) + (tag ? '#' + tag : ''), days: days.map(ymd) };
   }
   const batchLabel = (b) => {
     const t = ymd(addDays(new Date(), 1));
@@ -161,7 +162,7 @@
     const rows = [];
     if (ok) {
       parseCSV(r.responseText).slice(1).forEach((c) => {
-        try { const x = JSON.parse(c[1] || ''); if (x && /^(claim|sent|done)$/.test(x.type) && !!x.test === TEST) { x.fts = formTime(c[0]) || +x.time || 0; rows.push(x); } } catch {}
+        try { const x = JSON.parse(c[1] || ''); if (x && /^(claim|sent|done)$/.test(x.type) && !!x.test === TEST) { x.fts = +x.time || formTime(c[0]) || 0; rows.push(x); } } catch {}
       });
     } else if (sheetCache) return sheetCache;
     rows.ok = ok;
@@ -239,7 +240,7 @@
       else if (st === 'NO_SHOW') skip = 'no-show';
       else if (!textable) skip = 'no number with texting on';
       out.push({ id: String(e.id), day, start: start.getTime(), first: nameCase(c.firstName || c.contactFirstName || ''),
-        vehicle: [v.year, v.make, v.model].filter(Boolean).join(' '), skip });
+        vehicle: [v.year, v.make, v.model].filter(Boolean).join(' ') || (String(e.title || '').match(/'s\s+(.+)$/) || ['', ''])[1].trim(), skip });
     });
     return out.sort((a, b) => a.start - b.start);
   }
