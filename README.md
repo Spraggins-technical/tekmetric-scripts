@@ -14,7 +14,7 @@ Once a script is installed from a link below, it **updates itself** from here (T
 
 | Preset | Turns on |
 |---|---|
-| **Advisor** | Follow Up, Review, Tires, Tire to Estimate, BG LPP, Oil Sticker – send button, Advisor Nudges, Tech Board Hours |
+| **Advisor** | Follow Up, Review, Tires, Tire to Estimate, BG LPP, Oil Sticker – send button, Advisor Nudges, Tech Board Hours, Appointment Reminders |
 | **Tech** | Inspection Helper, Oil Sticker – send button |
 | **TV PC** | TV Mode, Oil Sticker – PRINTER (only the PC with the DYMO) |
 | **Hunter PC** | Alignment button |
@@ -61,6 +61,7 @@ Don't run it on a computer together with Tampermonkey's Toolkit, or every featur
 | **Sticker Printer** — prints the stickers on the DYMO LabelWriter (uses DYMO Connect; never the normal printer) | ONLY the computer with the DYMO (the TV computer) | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-sticker-printer.user.js) |
 | **Payroll Tally** — billed vs total hours per tech for payroll, with Print / Excel / CSV | The computer that does payroll | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-payroll-tally.user.js) |
 | **Follow Up** — "📞 Follow Up" call list from the Declined Jobs report: biggest dollars first, phone lookup, shared "Called" + note (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-follow-up.user.js) |
+| **Appointment Reminders** — weekday afternoons a banner on every Tekmetric tab reminds the advisors to text tomorrow's clients (Friday: Saturday + Monday). "Send reminders" lists tomorrow's appointments; "Text" opens Tekmetric's texting box with the reminder typed in, the advisor presses Send. Only one advisor works the list at a time (Longview + Tyler; see below) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-appt-reminders.user.js) |
 | **Ask for a Review** — "⭐ Review" button on the RO types a thank-you + Google review link into the Chat (advisor presses Send) (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-review-request.user.js) |
 | **Tire Lookup** — "🛞 Tires" button on the RO: copies the tire size and opens U.S. AutoForce / NTW (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-tire-lookup.user.js) |
 | **Tire to Estimate** — "➕ Add to Tekmetric" on each tire at U.S. AutoForce / NTW: back on the RO it fills a Tires line in the open job (brand, model, part #, size, load/speed, UTQG, warranty, qty, cost); the advisor clicks SAVE. Start from the 🛞 Tires button (needs Tire Lookup) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-tire-to-estimate.user.js) |
@@ -125,3 +126,26 @@ Everything happens on the Hunter computer. There's no shared folder, helper or T
 1. Make the change and **raise the `@version` number** at the top of the script (e.g. 2.6 → 2.7). Keep the `@updateURL` / `@downloadURL` lines.
 2. In this repository click **Add file → Upload files**, drop the file in (same file name), and click **Commit changes**.
 3. Every computer picks it up within about a day. To get it right away on one computer: Tampermonkey icon → **Dashboard** → **Installed Userscripts** → **Check for userscript updates**.
+
+## Appointment reminders
+
+We don't have Tekmetric Marketing, so an advisor texts tomorrow's clients. **Nothing is ever sent by itself**: the advisor
+presses Send in Tekmetric's own texting box for every text.
+
+- **Banner**: from 2:00 PM Mon–Fri (Options page: time, days, wording) every Tekmetric tab at the shop shows
+  "Tomorrow's appointment reminders haven't been sent. [Send reminders]". Once somebody starts it says
+  "Christian is sending reminders (started 2:05)", and when finished "Reminders sent by Christian at 2:20 (12 of 12)".
+  On Friday the list is Saturday (when there are appointments) + Monday (Options: which days).
+  The banner is a plain clock check in the page once a minute: no background alarm, and it reads only the Reminders tab.
+- **The list**: "Send reminders" opens the target day on the Appointments calendar in this tab and reads the appointments
+  on it: time, client first name, vehicle, and to send / sent by … / skipped (arrived, canceled, no-show, no phone with
+  texting on). **Text** opens that client's texting box (the calendar pop-up's Message button) with the reminder typed in.
+  The line turns "sent" when the message appears in the thread; **Mark sent** is there if it doesn't.
+  "📨 Reminders" in the Tools box opens it any time.
+- **One advisor at a time**: clicking "Send reminders" posts a `claim` row; the Text buttons stay off until the sheet
+  shows it, and the first claim for that shop + date in the sheet wins (same second: whichever Google wrote first).
+  Everybody else sees "Christian already started these" and a read-only list. Each text posts a `sent` row, so it shows
+  as done everywhere and can't be texted again from the tool. No activity for 15 minutes = anybody can **Take over** and
+  finish the rest.
+- **What goes in the sheet** (Reminders tab, through the same Google Form): appointment ID numbers, shop, date, the
+  advisor's first name, the time, and a random id for the computer. No client names or phone numbers.

@@ -156,7 +156,7 @@
   const localRows = () => { try { return JSON.parse(localStorage.getItem(LOCAL) || '[]'); } catch { return []; } };
   let sheetCache = null, sheetAt = 0;
   async function readSheet(fresh) {
-    if (!fresh && sheetCache && Date.now() - sheetAt < 60000) return sheetCache;
+    if (!fresh && sheetCache && Date.now() - sheetAt < 45000) return sheetCache;
     const r = await gm({ method: 'GET', url: `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(REM_TAB)}&headers=1&_=${Date.now()}` });
     const ok = !!(r && r.status === 200 && !/^\s*</.test(r.responseText || ''));
     const rows = [];
@@ -190,7 +190,7 @@
       if (r.type === 'claim') {
         if (!owner) { owner = r; last = r.fts; started = r.fts; }
         else if (r.pc === owner.pc) last = Math.max(last, r.fts);
-        else if (r.fts - last > EXPIRE_MS && !done) { owner = r; last = r.fts; }   // took over a stopped batch
+        else if (r.fts - last > EXPIRE_MS && !done) { owner = r; last = r.fts; started = r.fts; }   // took over a stopped batch
       } else if (r.type === 'sent') {
         const id = String(r.appointmentId);
         if (!sent[id]) sent[id] = r;

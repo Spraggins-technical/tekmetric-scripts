@@ -28,7 +28,7 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
    Every button script carries the same `sarDock(el, order)` block (between `// ===== Shared tool dock` and
    `// ===== end shared tool dock =====`, near the end); whichever script loads first builds the dock. Order top→bottom:
    1 Inspection Helper (History Checkover + Measurements), 2 BG LPP, 3 Tires, 4 Review, 5 BG Plans (in the BG LPP script),
-   6 Oil Sticker, 7 Alignment.
+   6 Oil Sticker, 7 Alignment, 8 Reminders (appointment reminders).
    The dock starts bottom-left, drags by "⠿ Tools" (saved as corner + offset in `sar-dock-pos`, clamped on screen),
    double-click resets it, and – / + minimizes it (`sar-dock-min`). It hides itself when none of its buttons are showing.
    If you change the dock block, change it the same way in every script and raise each `@version`.
@@ -78,6 +78,7 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 | tekmetric-oil-sticker | "🖨 Oil Sticker" sender; also adds Customer Concern "Next oil change due" (Longview only) | every PC |
 | tekmetric-sticker-printer | Prints the stickers on the DYMO at the TV PC (DYMO Connect web service only; the Chrome-print backup is off since 1.1 because it went to the normal printer) | TV PC only |
 | tekmetric-follow-up | "📞 Follow Up" call list from Reports → Declined Jobs (Marketable), shared "Called" notes | advisor PCs |
+| tekmetric-appt-reminders | Weekday banner (2 PM) to text tomorrow's clients; "Send reminders" reads the Appointments calendar, "Text" fills Tekmetric's texting box (advisor presses Send); shared lock in the Reminders tab (see "Appointment reminders"). Toolkit: on with Follow Up + Advisor preset | advisor PCs |
 | tekmetric-review-request | "⭐ Review" types a thank-you + Google review link into the RO Chat (advisor presses Send) | advisor PCs |
 | tekmetric-tire-lookup | "🛞 Tires" copies the tire size and opens U.S. AutoForce + NTW (GM_openInTab) | advisor PCs |
 | tekmetric-tire-to-estimate | "➕ Add to Tekmetric" on U.S. AutoForce / NTW tires (GM_setValue, nothing ordered) → fills a Tires line in the open job on that RO's Estimate tab; holds the tire ("🛞 Tire waiting" card, dock order 3) until a job editor is open. Fill only, advisor saves | advisor PCs |
@@ -116,6 +117,8 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
   `Announce` (Longview announcements), `Announce Tyler` (Tyler announcements),
   `BG Plans` (added 12/30, last tab: a FILTER formula in A2 copies the `lpp`/`bgplan`/`bgcall` rows out of `Sticker Requests`,
   stripping any old `client` field; C–I are readable columns pulled from the JSON. Nobody types in it. BG LPP reads only this tab).
+  `Reminders` (added 12/30, last tab: same kind of FILTER formula, the `claim`/`sent`/`done` rows that have a `forDate`; A = Form timestamp,
+  C–H readable columns. Nobody types in it. Appointment Reminders reads only this tab).
   Read with `https://docs.google.com/spreadsheets/d/<id>/gviz/tq?tqx=out:csv&sheet=<tab name>`.
 - Google Form (writes to `Sticker Requests`): POST `https://docs.google.com/forms/d/e/1FAIpQLScnR3gxJSsISBJ7ozBFPh3cj0Hgui8XpSGWMU_ClPP_gq7t8g/formResponse`,
   field `entry.1398448748` = a JSON string. Payload types:
@@ -124,6 +127,10 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
   - BG LPP record (up to BG LPP 1.7): `{type:'lpp', shop, vin, ro, date, odo, first, svcs:[{k,plan,next}], ts}` — **no `id`, no client name** (the sheet is readable by anyone with its link; since BG LPP 1.7 names stay on the printed sheet only; rows saved before that still have `client`).
   - BG plan (BG LPP 1.8+, and Options-page imports with `src:'import'`): `{type:'bgplan', shop, ro, roId, cust, veh, vin, ymm, year, eng, fuel:'gas'|'diesel', date:'YYYY-MM-DD', odo, parts:['115','261x2',…], services:'Fuel System Service; …', svcs:[{k,plan,next}], first:{<sys>:{date,miles}}, adv, ts}` — same no-id / no-name rules. `cust`/`veh` = Tekmetric client / vehicle ids.
   - BG plan called: `{type:'bgcall', shop, key, ro, by, ts}` (`key` = the reminder's vehicle key: `v<vehicle id>`, `vin:<VIN>` or `x:<shop>:<ymm>`).
+  - Appointment reminders: `{type:'claim', shop, forDate, days:[YYYY-MM-DD…], advisor, pc, time}` (+ `takeover:true`),
+    `{type:'sent', shop, forDate, appointmentId, advisor, pc, time}` (+ `how:'marked'` for the Mark sent button),
+    `{type:'done', shop, forDate, advisor, pc, time, sent, total}`. `pc` = random id per Chrome profile (localStorage `sar-rem-pc`),
+    `time` = ms. No client names or phone numbers. Test rows carry `test:true` and real PCs ignore them.
 - Review links (Google short links): Longview `https://g.page/r/CRC5CY81vgGyEAE/review`, Tyler `https://g.page/r/CToGf0mceUNvEAE/review`.
 
 ## Tekmetric page notes (DOM)
@@ -135,6 +142,12 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 - Technician Concern dialog: rating combobox (`Checked & Okay`, `May Require Attention Soon`, `Requires Immediate Attention`, `Not Applicable`),
   `textarea[name=inspectionTask]`, `textarea[name=finding]`, file input.
 - RO Chat: `[data-testid=ro-sidebar-chat-button]`, textarea placeholder "Type a message..." (set value with the native setter + `input` event). Chat = SMS, so links can't be hidden behind text.
+- Appointments calendar (react-big-calendar): each box is `.rbc-event`; its React props (`__reactFiber…` → `memoizedProps.event`)
+  are Tekmetric's appointment record: `id`, `startTime` (UTC ISO), `status` (NONE / ARRIVED / NO_SHOW / CANCELED), `title`
+  ("First Last's 2019 Ford Fusion"), `customer` {firstName, phone[] {number, type, primary, textable}} (null = blocked time),
+  `vehicle` {year, make, model} (often empty: use the title). Day label is a button "Thursday Dec 31". Clicking a box opens a
+  `.MuiPopover-paper` with `button[aria-label=Message]` → texting panel (`.z-1300.fixed.bottom-0`, header = client name,
+  textarea "Type a message...", message bubbles `.whitespace-pre-wrap.break-words`, close = `svg[data-testid=CloseIcon]`).
 - Inspection rows: `textarea[name=finding]`; ratings `svg[data-testid=good|may-rqr-attn|rqr-attn|na]`.
 - Declined Jobs report: `/admin/shop/<id>/reports/customer/declined-jobs?start=<ISO with offset>&end=<ISO>&page=N`.
   First cell of each row is a `<th>` with the RO link. Slow: ~15 s per 100 rows; use the pager's last button to go next.
@@ -184,6 +197,24 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
   read the open RO's own JSON (above). "Mark called" = `bgcall` row; hides the line 14 days (Options).
 - Settings on the extension Options page; in Tampermonkey the defaults apply (no settings page there).
 
+## Appointment reminders (tekmetric-appt-reminders 1.0)
+- Owner's spec 12/30 (no Tekmetric Marketing). Nothing is ever sent automatically: "Text" only types the reminder into
+  Tekmetric's texting box, the advisor presses Send. Never text a real client while testing (only the owner's test client).
+- Banner: plain in-page clock check once a minute (owner's choice 12/30: no `chrome.alarms`, so no new `alarms`
+  permission), from Options "time" (default 14:00) on Options "days" (Mon–Fri). It reads only the Reminders tab.
+  Batch name `forDate` = the next day after today, skipping Sunday (same on every PC); `days` on the list: Mon–Thu = tomorrow,
+  Friday = Saturday and/or Monday (Options), Saturday = Monday.
+- Lock (`batchState`): rows for shop + forDate in sheet order (= the order Google got them, so a same-second tie goes to
+  whichever was written first). First claim owns it; a claim from another `pc` only takes over after 15 min with no
+  claim/sent from the owner (timed by `time` from the PCs' clocks; the Form timestamp is the sheet's time zone, 2 h behind
+  Texas, so it isn't used for timing). Text buttons stay off until this PC's own claim shows in the sheet; the lock is read again
+  before each Text and every 20 s. `done` is posted when nothing is left to send (or "I'm finished").
+- The list: `/admin/shop/<id>/appointments?view=day&dayViewResource=DEFAULT&date=YYYY-MM-DD` opens Day view on that date
+  (one page load per day; the run is in sessionStorage `sar-rem-run`, this tab only). Skip ARRIVED, CANCELED, NO_SHOW, and clients with
+  no `phone[]` entry with `textable: true` (the phone `type` is free text like "Victoria (Daughter)", not mobile/landline).
+- Test mode: localStorage `sar-rem-test` = '1' (rows get `test:true`, only test rows are read), `sar-rem-testrun` = a label
+  added to forDate for a fresh round, sessionStorage `sar-rem-pc` = pretend to be another PC. Remove them after testing.
+
 ## Vendors
 Tires: U.S. AutoForce (shop.usautoforce.com) and NTW (order.ntw.com). Parts via PartsTech. Brakes DFC. Batteries O'Reilly Super Start only.
 
@@ -206,4 +237,7 @@ Tires: U.S. AutoForce (shop.usautoforce.com) and NTW (order.ntw.com). Parts via 
   Follow Up and the printer still read `Sticker Requests`.
 - BG plan reminders, to confirm: BG6600 "Transmission kit (cleaner/conditioner)" is counted as 106 + 310 (ask BG/owner);
   "Mark called", the banner and a real `bgplan` row not yet tried with the live Form on a real RO (tested 12/30 with the Form stubbed).
+- Appointment reminders, to confirm: "Text" + the sent detection (new bubble in the thread) not yet tried on a real send
+  (needs the owner's test client with an appointment). The lock was tested 12/30 with two tabs posing as two PCs
+  (test rows); the two-Chrome-profile test is still to do.
 - Hours tally is saved per shop (`jms-tv-hours-cache3-<shop id>`) since 12/15; Tech Board Hours and TV Mode share it.

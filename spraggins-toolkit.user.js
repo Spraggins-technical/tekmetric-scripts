@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Spraggins Toolkit (all Tekmetric add-ons in one)
 // @namespace     spraggins-auto-repair
-// @version       1.25
+// @version       1.26
 // @description   Every Spraggins Tekmetric add-on in one script. Tampermonkey icon -> "Toolkit settings" to tick which ones this computer uses (Advisor, Tech, TV PC, Announcer PC, Payroll presets).
 // @match         https://shop.tekmetric.com/*
 // @match         https://shop.usautoforce.com/*
@@ -6954,7 +6954,8 @@ SAR_TOOLKIT.run('apptrem', function () {
       if (set.friSat) days.push(addDays(today, 1));
       if (set.friMon || !set.friSat) days.push(addDays(today, 3));
     }
-    return { forDate: ymd(next), days: days.map(ymd) };
+    let tag = ''; try { tag = TEST ? localStorage.getItem('sar-rem-testrun') || '' : ''; } catch {}
+    return { forDate: ymd(next) + (tag ? '#' + tag : ''), days: days.map(ymd) };
   }
   const batchLabel = (b) => {
     const t = ymd(addDays(new Date(), 1));
@@ -6967,11 +6968,15 @@ SAR_TOOLKIT.run('apptrem', function () {
     return now.getHours() * 60 + now.getMinutes() >= h * 60 + m;
   }
 
+  // Test mode (localStorage 'sar-rem-test' = '1' on a test PC): rows get test:true and only test rows are read,
+  // so a test never shows up as "claimed" or "sent" on the shop's real PCs.
+  const TEST = (() => { try { return localStorage.getItem('sar-rem-test') === '1'; } catch { return false; } })();
+
   // ---- this computer (Chrome profile) ----
   // A random id, so two windows signed in as the same person still count as two senders.
   const PC = (() => {
     let id = '';
-    try { id = localStorage.getItem('sar-rem-pc') || ''; } catch {}
+    try { id = (TEST && sessionStorage.getItem('sar-rem-pc')) || localStorage.getItem('sar-rem-pc') || ''; } catch {}
     if (!id) { id = Math.random().toString(36).slice(2, 10); try { localStorage.setItem('sar-rem-pc', id); } catch {} }
     return id;
   })();
@@ -7010,13 +7015,13 @@ SAR_TOOLKIT.run('apptrem', function () {
   const localRows = () => { try { return JSON.parse(localStorage.getItem(LOCAL) || '[]'); } catch { return []; } };
   let sheetCache = null, sheetAt = 0;
   async function readSheet(fresh) {
-    if (!fresh && sheetCache && Date.now() - sheetAt < 60000) return sheetCache;
+    if (!fresh && sheetCache && Date.now() - sheetAt < 45000) return sheetCache;
     const r = await gm({ method: 'GET', url: `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(REM_TAB)}&headers=1&_=${Date.now()}` });
     const ok = !!(r && r.status === 200 && !/^\s*</.test(r.responseText || ''));
     const rows = [];
     if (ok) {
       parseCSV(r.responseText).slice(1).forEach((c) => {
-        try { const x = JSON.parse(c[1] || ''); if (x && /^(claim|sent|done)$/.test(x.type)) { x.fts = formTime(c[0]) || +x.time || 0; rows.push(x); } } catch {}
+        try { const x = JSON.parse(c[1] || ''); if (x && /^(claim|sent|done)$/.test(x.type) && !!x.test === TEST) { x.fts = +x.time || formTime(c[0]) || 0; rows.push(x); } } catch {}
       });
     } else if (sheetCache) return sheetCache;
     rows.ok = ok;
@@ -7024,6 +7029,7 @@ SAR_TOOLKIT.run('apptrem', function () {
     return rows;
   }
   async function post(rec) {
+    if (TEST) rec.test = true;
     try { const a = localRows().filter((x) => Date.now() - x.time < 2 * 86400000); a.push(rec); localStorage.setItem(LOCAL, JSON.stringify(a.slice(-300))); } catch {}
     sheetCache = null;
     const r = await gm({ method: 'POST', url: FORM_URL, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, data: `${FORM_FIELD}=${encodeURIComponent(JSON.stringify(rec))}` });
@@ -7035,7 +7041,7 @@ SAR_TOOLKIT.run('apptrem', function () {
   // this computer's own "sent" rows count right away.
   function batchState(rows, shop, forDate, now) {
     const mine = rows.filter((x) => String(x.shop) === String(shop) && x.forDate === forDate);
-    localRows().filter((x) => String(x.shop) === String(shop) && x.forDate === forDate && x.type === 'sent' && !mine.some((y) => sameRow(x, y)))
+    localRows().filter((x) => !!x.test === TEST && String(x.shop) === String(shop) && x.forDate === forDate && x.type === 'sent' && !mine.some((y) => sameRow(x, y)))
       .forEach((x) => mine.push({ ...x, fts: +x.time, local: true }));
     let owner = null, last = 0, done = null, started = 0;
     const sent = {};
@@ -7043,7 +7049,7 @@ SAR_TOOLKIT.run('apptrem', function () {
       if (r.type === 'claim') {
         if (!owner) { owner = r; last = r.fts; started = r.fts; }
         else if (r.pc === owner.pc) last = Math.max(last, r.fts);
-        else if (r.fts - last > EXPIRE_MS && !done) { owner = r; last = r.fts; }   // took over a stopped batch
+        else if (r.fts - last > EXPIRE_MS && !done) { owner = r; last = r.fts; started = r.fts; }   // took over a stopped batch
       } else if (r.type === 'sent') {
         const id = String(r.appointmentId);
         if (!sent[id]) sent[id] = r;
@@ -7093,7 +7099,7 @@ SAR_TOOLKIT.run('apptrem', function () {
       else if (st === 'NO_SHOW') skip = 'no-show';
       else if (!textable) skip = 'no number with texting on';
       out.push({ id: String(e.id), day, start: start.getTime(), first: nameCase(c.firstName || c.contactFirstName || ''),
-        vehicle: [v.year, v.make, v.model].filter(Boolean).join(' '), skip });
+        vehicle: [v.year, v.make, v.model].filter(Boolean).join(' ') || (String(e.title || '').match(/'s\s+(.+)$/) || ['', ''])[1].trim(), skip });
     });
     return out.sort((a, b) => a.start - b.start);
   }
