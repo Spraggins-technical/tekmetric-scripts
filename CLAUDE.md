@@ -161,7 +161,7 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 - BG Lifetime Protection Plan: plan set by mileage at the FIRST BG service per system — Plan 1 ≤50,000, Plan 2 ≤75,000; over 75,000 not eligible,
   except a gas engine starting with a BG Dynamic Engine Restoration (Plan 2, 75,001–125,000, engine & fuel only). Vehicle ≤20 years old.
   Next due: fuel services every 15,000 mi; other maintenance services every 30,000 mi; engine at the oil interval (5,000 gas / 7,500 diesel). 500-mile grace.
-  (That's what the printed delivery sheet says. The BG plan reminders use BG's own certificate intervals in `BG_INTERVALS` instead, see below.)
+  (That's what the printed delivery sheet says, and it stays that way: owner's choice 12/30 to keep the engine at +5,000 on the sheet. The BG plan reminders use BG's own certificate intervals in `BG_INTERVALS` instead, see below.)
   Don't tick the plan box if the vehicle isn't eligible. Shop KF65 induction kit = BG 261 + 44K (208) = "Fuel System Service".
 - Oil sticker: 6 months and +5,000 mi (diesel +7,500), DYMO "LUBE STICKER" label (Small30334).
 
@@ -205,6 +205,5 @@ Tires: U.S. AutoForce (shop.usautoforce.com) and NTW (order.ntw.com). Parts via 
   and the sticker printer downloads all of it every 8 s. BG LPP now reads the `BG Plans` formula tab instead (12/30);
   Follow Up and the printer still read `Sticker Requests`.
 - BG plan reminders, to confirm: BG6600 "Transmission kit (cleaner/conditioner)" is counted as 106 + 310 (ask BG/owner);
-  the delivery sheet's engine next-due (5,000 gas) differs from the certificate's 10,000 used by the reminders (owner's call);
   "Mark called", the banner and a real `bgplan` row not yet tried with the live Form on a real RO (tested 12/30 with the Form stubbed).
 - Hours tally is saved per shop (`jms-tv-hours-cache3-<shop id>`) since 12/15; Tech Board Hours and TV Mode share it.
