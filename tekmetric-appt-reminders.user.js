@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Appointment Reminders (advisor texts tomorrow's clients)
 // @namespace    spraggins-auto-repair
-// @version      1.2
+// @version      1.3
 // @description  Every weekday afternoon (2:00 PM by default) a banner reminds the advisors to text tomorrow's clients. "Send reminders" opens tomorrow on the Appointments calendar, lists who to text, and "Text" opens Tekmetric's own texting box with the reminder typed in — the advisor presses Send. A shared lock in the Shop TV Board sheet keeps two advisors from working the list at the same time or texting anyone twice.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        GM_xmlhttpRequest
@@ -207,11 +207,34 @@
   // ================= READ THE APPOINTMENTS ON THE CALENDAR (display only) =================
   // Each calendar box (.rbc-event) carries Tekmetric's own appointment record (React props): id, startTime, status,
   // customer {firstName, phone[] {number, textable}}, vehicle {year, make, model}. Boxes with no client = blocked time.
-  function recordOf(el) {
-    const k = Object.keys(el).find((x) => x.startsWith('__reactFiber'));
-    let f = k && el[k];
-    for (let i = 0; f && i < 15; i++, f = f.return) { const p = f.memoizedProps; if (p && p.event && p.event.id) return p.event; }
-    return null;
+  // Those props live in the PAGE's JavaScript. The Chrome extension and Tampermonkey run this script walled off from it
+  // (they see the page, not its JavaScript objects), so a tiny reader is put into the page itself (a <script> tag;
+  // Tekmetric has no CSP). It tags each box with data-sar-appt="<id>" and hands back only what the list needs, as text.
+  function PAGE_READER(key) {
+    const out = [];
+    document.querySelectorAll('.rbc-event').forEach((el) => {
+      const k = Object.keys(el).find((x) => x.startsWith('__reactFiber'));
+      let f = k && el[k], ev = null;
+      for (let i = 0; f && i < 15; i++, f = f.return) { const p = f.memoizedProps; if (p && p.event && p.event.id) { ev = p.event; break; } }
+      if (!ev) return;
+      el.setAttribute('data-sar-appt', String(ev.id));
+      const c = ev.customer, v = ev.vehicle || {};
+      out.push({ id: String(ev.id), startTime: ev.startTime, status: ev.status, title: ev.title,
+        customer: c ? { firstName: c.firstName, contactFirstName: c.contactFirstName, phone: (c.phone || []).map((p) => ({ number: p.number, textable: p.textable })) } : null,
+        vehicle: { year: v.year, make: v.make, model: v.model } });
+    });
+    document.dispatchEvent(new CustomEvent(key, { detail: JSON.stringify(out) }));
+  }
+  function pageRecords() {
+    return new Promise((res) => {
+      const key = 'sar-rem-read-' + Math.random().toString(36).slice(2);
+      const t = setTimeout(() => res(null), 3000);
+      document.addEventListener(key, (e) => { clearTimeout(t); try { res(JSON.parse(e.detail || '[]')); } catch { res(null); } }, { once: true });
+      const s = document.createElement('script');
+      s.textContent = `(${PAGE_READER.toString()})(${JSON.stringify(key)});`;
+      (document.head || document.documentElement).appendChild(s);
+      s.remove();
+    });
   }
   const dayUrl = (shop, day) => `/admin/shop/${shop}/appointments?view=day&dayViewResource=DEFAULT&date=${day}`;
   const pageDate = () => (new URLSearchParams(location.search).get('date') || '').slice(0, 10);
@@ -223,12 +246,20 @@
   async function readDay(day) {
     for (let i = 0; i < 60 && !calLabelOk(day); i++) await sleep(250);
     if (!calLabelOk(day)) return null;
-    // wait for the boxes to settle (same count twice in a row)
+    // wait for the boxes to load and settle: at least 3 s, then the same count twice in a row; an empty-looking day
+    // gets up to 10 s (a slow PC may still be loading)
     let n = -1;
-    for (let i = 0; i < 12; i++) { await sleep(700); const c = document.querySelectorAll('.rbc-event').length; if (c === n && i >= 2) break; n = c; }
+    for (let i = 0; i < 16; i++) {
+      await sleep(700);
+      const c = document.querySelectorAll('.rbc-event').length;
+      if (c === n && i >= 4 && (c > 0 || i >= 13)) break;
+      n = c;
+    }
+    const recs = await pageRecords();
+    // boxes on screen but no records read = the reader didn't work: say so instead of "no appointments"
+    if (!recs || (!recs.length && document.querySelectorAll('.rbc-event').length)) return null;
     const seen = new Set(), out = [];
-    document.querySelectorAll('.rbc-event').forEach((el) => {
-      const e = recordOf(el);
+    recs.forEach((e) => {
       if (!e || seen.has(e.id)) return;
       seen.add(e.id);
       const start = new Date(e.startTime);
@@ -290,7 +321,7 @@
       if (!onAppts() || pageDate() !== todo) { location.assign(dayUrl(run.shop, todo)); return; }
       showPanel(`Reading ${shortDay(todo)} on the calendar…`);
       const list = await readDay(todo);
-      if (!list) { showPanel(`⚠ The calendar didn't open on ${shortDay(todo)}. <button class="retry">Try again</button>`); return; }
+      if (!list) { showPanel(`⚠ Couldn't read the appointments for ${shortDay(todo)} on the calendar. <button class="retry">Try again</button>`); return; }
       const r2 = getRun(); if (!r2) return;
       r2.appts[todo] = list; setRun(r2);
       return continueRun();
@@ -432,7 +463,8 @@
   async function openText(a, to) {
     const run = getRun(), set = settings();
     if (!run) return;
-    const card = [...document.querySelectorAll('.rbc-event')].find((el) => { const e = recordOf(el); return e && String(e.id) === a.id; });
+    await pageRecords();     // (re)tags the boxes with data-sar-appt
+    const card = [...document.querySelectorAll('.rbc-event[data-sar-appt]')].find((el) => el.getAttribute('data-sar-appt') === a.id);
     if (!card) { flash('⚠ Couldn\'t find that appointment on the calendar.'); return; }
     // close any open texting box first, so we never type into the wrong client's thread
     const old = chatBox(); if (old) { const x = chatPanel(old).querySelector('svg[data-testid=CloseIcon]'); if (x) x.closest('button').click(); await sleep(500); }

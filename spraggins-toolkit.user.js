@@ -1,11 +1,11 @@
-// ==UserScript==
-// @name          Spraggins Toolkit (all Tekmetric add-ons in one)
-// @namespace     spraggins-auto-repair
-// @version       1.28
-// @description   Every Spraggins Tekmetric add-on in one script. Tampermonkey icon -> "Toolkit settings" to tick which ones this computer uses (Advisor, Tech, TV PC, Announcer PC, Payroll presets).
-// @match         https://shop.tekmetric.com/*
-// @match         https://shop.usautoforce.com/*
-// @match         https://order.ntw.com/*
+// ==UserScript==
+// @name          Spraggins Toolkit (all Tekmetric add-ons in one)
+// @namespace     spraggins-auto-repair
+// @version       1.29
+// @description   Every Spraggins Tekmetric add-on in one script. Tampermonkey icon -> "Toolkit settings" to tick which ones this computer uses (Advisor, Tech, TV PC, Announcer PC, Payroll presets).
+// @match         https://shop.tekmetric.com/*
+// @match         https://shop.usautoforce.com/*
+// @match         https://order.ntw.com/*
 // @require       https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js
 // @require       https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js
 // @require       https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js
@@ -21,36 +21,36 @@
 // @connect       127.0.0.1
 // @connect       localhost
 // @connect       googleusercontent.com
-// @run-at        document-idle
-// @updateURL     https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/spraggins-toolkit.user.js
-// @downloadURL   https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/spraggins-toolkit.user.js
-// ==/UserScript==
-
-/*
-  SPRAGGINS TOOLKIT — how to use
-  - Install this ONE script instead of the separate ones. Then remove (or turn off) the separate scripts on that
-    computer for anything ticked here, or that feature runs twice.
-  - Tampermonkey icon -> "Toolkit settings": tick the features this computer uses, or click a preset
-    (Advisor, Tech, TV PC, Announcer PC, Payroll), then "Save and reload". The first time, the settings open by themselves.
-  - The choice is saved on this computer only (this Chrome profile).
-  - Each feature below is a copy of its separate script, unchanged. DON'T edit the sections here:
-    change the separate tekmetric-*.user.js script (raise its @version), then run build-toolkit.ps1,
-    which rebuilds this file and raises its version.
-
-  UPDATES:
-  - 1.0  First version: all 13 scripts in one, with "Toolkit settings" and role presets.
-  - 1.2  Added "Alignment results (TV PC only)" (also in the TV PC preset).
-  - 1.4  Alignment is now a "📐 Alignment" button on the Hunter PC (new "Hunter PC" preset; no longer in TV PC).
-  - 1.5  Added "Tire to Estimate" (Advisor preset).
-  - 1.7  "Tire to Estimate" turns on by itself wherever "Tires" is ticked.
-  - 1.9  Added "RO Status Announcer" (its own checkbox, not in any preset).
-  - later versions: rebuilt from the separate scripts (see each section's "from ... vX" line).
-*/
-
-const SAR_TOOLKIT = (function () {
-  'use strict';
-  const KEY = 'sar-toolkit-features';
-  const FEATURES = [
+// @run-at        document-idle
+// @updateURL     https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/spraggins-toolkit.user.js
+// @downloadURL   https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/spraggins-toolkit.user.js
+// ==/UserScript==
+
+/*
+  SPRAGGINS TOOLKIT — how to use
+  - Install this ONE script instead of the separate ones. Then remove (or turn off) the separate scripts on that
+    computer for anything ticked here, or that feature runs twice.
+  - Tampermonkey icon -> "Toolkit settings": tick the features this computer uses, or click a preset
+    (Advisor, Tech, TV PC, Announcer PC, Payroll), then "Save and reload". The first time, the settings open by themselves.
+  - The choice is saved on this computer only (this Chrome profile).
+  - Each feature below is a copy of its separate script, unchanged. DON'T edit the sections here:
+    change the separate tekmetric-*.user.js script (raise its @version), then run build-toolkit.ps1,
+    which rebuilds this file and raises its version.
+
+  UPDATES:
+  - 1.0  First version: all 13 scripts in one, with "Toolkit settings" and role presets.
+  - 1.2  Added "Alignment results (TV PC only)" (also in the TV PC preset).
+  - 1.4  Alignment is now a "📐 Alignment" button on the Hunter PC (new "Hunter PC" preset; no longer in TV PC).
+  - 1.5  Added "Tire to Estimate" (Advisor preset).
+  - 1.7  "Tire to Estimate" turns on by itself wherever "Tires" is ticked.
+  - 1.9  Added "RO Status Announcer" (its own checkbox, not in any preset).
+  - later versions: rebuilt from the separate scripts (see each section's "from ... vX" line).
+*/
+
+const SAR_TOOLKIT = (function () {
+  'use strict';
+  const KEY = 'sar-toolkit-features';
+  const FEATURES = [
     { id: 'followup', name: 'Follow Up', where: 'admin' },
     { id: 'review', name: 'Review', where: 'admin' },
     { id: 'tires', name: 'Tires', where: 'tires' },
@@ -67,94 +67,94 @@ const SAR_TOOLKIT = (function () {
     { id: 'sheetann', name: 'Sheet Announcer', where: 'tek' },
     { id: 'statusann', name: 'RO Status Announcer (Q/C, Finished checking)', where: 'admin' },
     { id: 'apptrem', name: 'Appointment Reminders (on with Follow Up)', where: 'admin', with: 'followup' },
-    { id: 'payroll', name: 'Payroll Tally', where: 'admin' }
-  ];
-  const PRESETS = [
-    { name: 'Advisor',      ids: ['followup', 'review', 'tires', 'tire2est', 'bglpp', 'oil', 'nudges', 'techhours', 'apptrem'] },
-    { name: 'Tech',         ids: ['inspection', 'oil'] },
-    { name: 'TV PC',        ids: ['tvmode', 'printer'] },
-    { name: 'Hunter PC',    ids: ['alignment'] },
-    { name: 'Announcer PC', ids: ['announcer', 'sheetann'] },
-    { name: 'Payroll',      ids: ['payroll'] },
-  ];
-
-  const top = window.top === window;
-  const onTek = location.hostname === 'shop.tekmetric.com';
-  const onAdmin = onTek && /^\/admin\/shop\//.test(location.pathname);
-  const onTireSite = /(^|\.)usautoforce\.com$|(^|\.)ntw\.com$/.test(location.hostname);
-
-  const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : null; } catch { return null; } };
-  const ticked = load() || [];
-
-  function allowed(id) {
-    const f = FEATURES.find((x) => x.id === id);
-    if (!f || !top) return false;
-    if (f.where === 'tires' && onTireSite) return true;   // only fills the size box when opened from the Tires button
-    if (!ticked.includes(id) && !(f.with && ticked.includes(f.with))) return false;
-    return f.where === 'tek' ? onTek : onAdmin;
-  }
-
-  function run(id, fn) {
-    if (!allowed(id)) return;
-    try { fn(); } catch (e) { console.error('[Spraggins Toolkit] ' + id + ' stopped:', e); }
-  }
-
-  // ---------- settings window ----------
-  function openSettings() {
-    if (document.getElementById('sar-tk-settings')) return;
-    const css = `
-      #sar-tk-settings { position: fixed; inset: 0; z-index: 2147483647; background: rgba(0,0,0,.45);
-        display: flex; align-items: center; justify-content: center; font: 14px/1.4 Arial, sans-serif; color: #222; }
-      #sar-tk-settings .box { background: #fff; border-radius: 10px; padding: 18px 20px; width: 380px; max-height: 90vh;
-        overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
-      #sar-tk-settings h2 { margin: 0 0 4px; font-size: 18px; }
-      #sar-tk-settings .sub { color: #666; font-size: 12px; margin-bottom: 12px; }
-      #sar-tk-settings .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-      #sar-tk-settings button { border: 1px solid #bbb; background: #f4f4f4; border-radius: 6px; padding: 5px 10px;
-        cursor: pointer; font: inherit; color: #222; }
-      #sar-tk-settings button:hover { background: #e8e8e8; }
-      #sar-tk-settings button.go { background: #1565c0; border-color: #1565c0; color: #fff; }
-      #sar-tk-settings label { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
-      #sar-tk-settings .row { display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; }
-      #sar-tk-settings .note { font-size: 12px; color: #8a4b00; background: #fff4e0; border-radius: 6px; padding: 6px 8px; margin-top: 10px; }`;
-    const wrap = document.createElement('div');
-    wrap.id = 'sar-tk-settings';
-    wrap.innerHTML = `<style>${css}</style><div class="box">
-      <h2>Spraggins Toolkit</h2>
-      <div class="sub">Pick what this computer uses. Saved on this computer only.</div>
-      <div class="presets">${PRESETS.map((p, i) => `<button data-p="${i}" title="Tick only: ${p.ids.map((id) => FEATURES.find((f) => f.id === id).name).join(', ')}">${p.name}</button>`).join('')}</div>
-      <div class="list">${FEATURES.map((f) => `<label><input type="checkbox" value="${f.id}"${ticked.includes(f.id) || (f.with && ticked.includes(f.with)) ? ' checked' : ''}> ${f.name}</label>`).join('')}</div>
-      <div class="note">If this computer still has the old separate script for a ticked feature, remove it in Tampermonkey, or that feature runs twice.</div>
-      <div class="row"><button data-a="none">Untick all</button><span><button data-a="cancel">Cancel</button> <button class="go" data-a="save">Save and reload</button></span></div>
-    </div>`;
-    const boxes = () => [...wrap.querySelectorAll('input[type=checkbox]')];
-    wrap.addEventListener('click', (e) => {
-      const b = e.target.closest('button');
-      if (e.target === wrap) { wrap.remove(); return; }
-      if (!b) return;
-      if (b.dataset.p) { const ids = PRESETS[+b.dataset.p].ids; boxes().forEach((c) => { c.checked = ids.includes(c.value); }); return; }
-      if (b.dataset.a === 'none') boxes().forEach((c) => { c.checked = false; });
-      if (b.dataset.a === 'cancel') wrap.remove();
-      if (b.dataset.a === 'save') {
-        localStorage.setItem(KEY, JSON.stringify(boxes().filter((c) => c.checked).map((c) => c.value)));
-        location.reload();
-      }
-    });
-    document.body.appendChild(wrap);
-  }
-
-  if (top && onTek) {
-    if (typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand('Toolkit settings', openSettings);
-    if (!load() && onAdmin) openSettings();   // first time on this computer: ask which features to use
-  }
-
-  return { run, openSettings, ticked, FEATURES, PRESETS };
-})();
-
-// #############################################################################################
-// ##  Follow Up  —  from tekmetric-follow-up.user.js v1.2 (copied unchanged)
-// #############################################################################################
-SAR_TOOLKIT.run('followup', function () {
+    { id: 'payroll', name: 'Payroll Tally', where: 'admin' }
+  ];
+  const PRESETS = [
+    { name: 'Advisor',      ids: ['followup', 'review', 'tires', 'tire2est', 'bglpp', 'oil', 'nudges', 'techhours', 'apptrem'] },
+    { name: 'Tech',         ids: ['inspection', 'oil'] },
+    { name: 'TV PC',        ids: ['tvmode', 'printer'] },
+    { name: 'Hunter PC',    ids: ['alignment'] },
+    { name: 'Announcer PC', ids: ['announcer', 'sheetann'] },
+    { name: 'Payroll',      ids: ['payroll'] },
+  ];
+
+  const top = window.top === window;
+  const onTek = location.hostname === 'shop.tekmetric.com';
+  const onAdmin = onTek && /^\/admin\/shop\//.test(location.pathname);
+  const onTireSite = /(^|\.)usautoforce\.com$|(^|\.)ntw\.com$/.test(location.hostname);
+
+  const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : null; } catch { return null; } };
+  const ticked = load() || [];
+
+  function allowed(id) {
+    const f = FEATURES.find((x) => x.id === id);
+    if (!f || !top) return false;
+    if (f.where === 'tires' && onTireSite) return true;   // only fills the size box when opened from the Tires button
+    if (!ticked.includes(id) && !(f.with && ticked.includes(f.with))) return false;
+    return f.where === 'tek' ? onTek : onAdmin;
+  }
+
+  function run(id, fn) {
+    if (!allowed(id)) return;
+    try { fn(); } catch (e) { console.error('[Spraggins Toolkit] ' + id + ' stopped:', e); }
+  }
+
+  // ---------- settings window ----------
+  function openSettings() {
+    if (document.getElementById('sar-tk-settings')) return;
+    const css = `
+      #sar-tk-settings { position: fixed; inset: 0; z-index: 2147483647; background: rgba(0,0,0,.45);
+        display: flex; align-items: center; justify-content: center; font: 14px/1.4 Arial, sans-serif; color: #222; }
+      #sar-tk-settings .box { background: #fff; border-radius: 10px; padding: 18px 20px; width: 380px; max-height: 90vh;
+        overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+      #sar-tk-settings h2 { margin: 0 0 4px; font-size: 18px; }
+      #sar-tk-settings .sub { color: #666; font-size: 12px; margin-bottom: 12px; }
+      #sar-tk-settings .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+      #sar-tk-settings button { border: 1px solid #bbb; background: #f4f4f4; border-radius: 6px; padding: 5px 10px;
+        cursor: pointer; font: inherit; color: #222; }
+      #sar-tk-settings button:hover { background: #e8e8e8; }
+      #sar-tk-settings button.go { background: #1565c0; border-color: #1565c0; color: #fff; }
+      #sar-tk-settings label { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
+      #sar-tk-settings .row { display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; }
+      #sar-tk-settings .note { font-size: 12px; color: #8a4b00; background: #fff4e0; border-radius: 6px; padding: 6px 8px; margin-top: 10px; }`;
+    const wrap = document.createElement('div');
+    wrap.id = 'sar-tk-settings';
+    wrap.innerHTML = `<style>${css}</style><div class="box">
+      <h2>Spraggins Toolkit</h2>
+      <div class="sub">Pick what this computer uses. Saved on this computer only.</div>
+      <div class="presets">${PRESETS.map((p, i) => `<button data-p="${i}" title="Tick only: ${p.ids.map((id) => FEATURES.find((f) => f.id === id).name).join(', ')}">${p.name}</button>`).join('')}</div>
+      <div class="list">${FEATURES.map((f) => `<label><input type="checkbox" value="${f.id}"${ticked.includes(f.id) || (f.with && ticked.includes(f.with)) ? ' checked' : ''}> ${f.name}</label>`).join('')}</div>
+      <div class="note">If this computer still has the old separate script for a ticked feature, remove it in Tampermonkey, or that feature runs twice.</div>
+      <div class="row"><button data-a="none">Untick all</button><span><button data-a="cancel">Cancel</button> <button class="go" data-a="save">Save and reload</button></span></div>
+    </div>`;
+    const boxes = () => [...wrap.querySelectorAll('input[type=checkbox]')];
+    wrap.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (e.target === wrap) { wrap.remove(); return; }
+      if (!b) return;
+      if (b.dataset.p) { const ids = PRESETS[+b.dataset.p].ids; boxes().forEach((c) => { c.checked = ids.includes(c.value); }); return; }
+      if (b.dataset.a === 'none') boxes().forEach((c) => { c.checked = false; });
+      if (b.dataset.a === 'cancel') wrap.remove();
+      if (b.dataset.a === 'save') {
+        localStorage.setItem(KEY, JSON.stringify(boxes().filter((c) => c.checked).map((c) => c.value)));
+        location.reload();
+      }
+    });
+    document.body.appendChild(wrap);
+  }
+
+  if (top && onTek) {
+    if (typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand('Toolkit settings', openSettings);
+    if (!load() && onAdmin) openSettings();   // first time on this computer: ask which features to use
+  }
+
+  return { run, openSettings, ticked, FEATURES, PRESETS };
+})();
+
+// #############################################################################################
+// ##  Follow Up  —  from tekmetric-follow-up.user.js v1.2 (copied unchanged)
+// #############################################################################################
+SAR_TOOLKIT.run('followup', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
 //   To push a change: raise @version above, then upload the file to the repository (same name).
 
@@ -467,13 +467,13 @@ SAR_TOOLKIT.run('followup', function () {
       };
     });
   }
-})();
-});
-
-// #############################################################################################
-// ##  Review  —  from tekmetric-review-request.user.js v1.7 (copied unchanged)
-// #############################################################################################
-SAR_TOOLKIT.run('review', function () {
+})();
+});
+
+// #############################################################################################
+// ##  Review  —  from tekmetric-review-request.user.js v1.7 (copied unchanged)
+// #############################################################################################
+SAR_TOOLKIT.run('review', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
 //   To push a change: raise @version above, then upload the file to the repository (same name).
 
@@ -724,13 +724,13 @@ SAR_TOOLKIT.run('review', function () {
     d.querySelector('.sar-items').appendChild(el);
   }
   // ===== end shared tool dock =====
-})();
-});
-
-// #############################################################################################
-// ##  Tires  —  from tekmetric-tire-lookup.user.js v1.7 (copied unchanged)
-// #############################################################################################
-SAR_TOOLKIT.run('tires', function () {
+})();
+});
+
+// #############################################################################################
+// ##  Tires  —  from tekmetric-tire-lookup.user.js v1.7 (copied unchanged)
+// #############################################################################################
+SAR_TOOLKIT.run('tires', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
 //   To push a change: raise @version above, then upload the file to the repository (same name).
 
@@ -999,13 +999,13 @@ SAR_TOOLKIT.run('tires', function () {
     d.querySelector('.sar-items').appendChild(el);
   }
   // ===== end shared tool dock =====
-})();
-});
-
-// #############################################################################################
-// ##  Tire to Estimate (on with Tires)  —  from tekmetric-tire-to-estimate.user.js v1.0 (copied unchanged)
-// #############################################################################################
-SAR_TOOLKIT.run('tire2est', function () {
+})();
+});
+
+// #############################################################################################
+// ##  Tire to Estimate (on with Tires)  —  from tekmetric-tire-to-estimate.user.js v1.0 (copied unchanged)
+// #############################################################################################
+SAR_TOOLKIT.run('tire2est', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
 //   To push a change: raise @version above, then upload the file to the repository (same name).
 
@@ -1417,13 +1417,13 @@ SAR_TOOLKIT.run('tire2est', function () {
     d.querySelector('.sar-items').appendChild(el);
   }
   // ===== end shared tool dock =====
-})();
-});
-
-// #############################################################################################
-// ##  BG LPP  —  from tekmetric-bg-lpp.user.js v1.8 (copied unchanged)
-// #############################################################################################
-SAR_TOOLKIT.run('bglpp', function () {
+})();
+});
+
+// #############################################################################################
+// ##  BG LPP  —  from tekmetric-bg-lpp.user.js v1.8 (copied unchanged)
+// #############################################################################################
+SAR_TOOLKIT.run('bglpp', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
 //   To push a change: raise @version above, then upload the file to the repository (same name).
 
@@ -2468,13 +2468,13 @@ SAR_TOOLKIT.run('bglpp', function () {
     d.querySelector('.sar-items').appendChild(el);
   }
   // ===== end shared tool dock =====
-})();
-});
-
-// #############################################################################################
-// ##  Oil Sticker – send button (any PC)  —  from tekmetric-oil-sticker.user.js v1.5 (copied unchanged)
-// #############################################################################################
-SAR_TOOLKIT.run('oil', function () {
+})();
+});
+
+// #############################################################################################
+// ##  Oil Sticker – send button (any PC)  —  from tekmetric-oil-sticker.user.js v1.5 (copied unchanged)
+// #############################################################################################
+SAR_TOOLKIT.run('oil', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
 //   To push a change: raise @version above, then upload the file to the repository (same name).
 
@@ -2744,13 +2744,13 @@ SAR_TOOLKIT.run('oil', function () {
     d.querySelector('.sar-items').appendChild(el);
   }
   // ===== end shared tool dock =====
-})();
-});
-
-// #############################################################################################
-// ##  Oil Sticker – PRINTER (DYMO PC only)  —  from tekmetric-sticker-printer.user.js v1.2 (copied unchanged)
-// #############################################################################################
-SAR_TOOLKIT.run('printer', function () {
+})();
+});
+
+// #############################################################################################
+// ##  Oil Sticker – PRINTER (DYMO PC only)  —  from tekmetric-sticker-printer.user.js v1.2 (copied unchanged)
+// #############################################################################################
+SAR_TOOLKIT.run('printer', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
 //   To push a change: raise @version above, then upload the file to the repository (same name).
 
@@ -2956,13 +2956,13 @@ SAR_TOOLKIT.run('printer', function () {
     const res = await printSticker(`${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getFullYear()).slice(-2)}`, '123,456');
     toast(res.ok ? `🖨 Test sticker sent (${res.how})` : `⚠ Test didn't print: ${res.err}`, !res.ok);
   });
-})();
-});
-
-// #############################################################################################
-// ##  Alignment button (Hunter PC)  —  from tekmetric-alignment.user.js v2.5 (copied unchanged)
-// #############################################################################################
-SAR_TOOLKIT.run('alignment', function () {
+})();
+});
+
+// #############################################################################################
+// ##  Alignment button (Hunter PC)  —  from tekmetric-alignment.user.js v2.5 (copied unchanged)
+// #############################################################################################
+SAR_TOOLKIT.run('alignment', function () {
 
 /*
   HOW IT WORKS (all on the Hunter computer, nothing on the network)
@@ -3417,13 +3417,13 @@ SAR_TOOLKIT.run('alignment', function () {
     d.querySelector('.sar-items').appendChild(el);
   }
   // ===== end shared tool dock =====
-})();
-});
-
-// #############################################################################################
-// ##  Advisor Nudges  —  from tekmetric-advisor-nudges.user.js v2.3 (copied unchanged)
-// #############################################################################################
-SAR_TOOLKIT.run('nudges', function () {
+})();
+});
+
+// #############################################################################################
+// ##  Advisor Nudges  —  from tekmetric-advisor-nudges.user.js v2.3 (copied unchanged)
+// #############################################################################################
+SAR_TOOLKIT.run('nudges', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
 //   To push a change: raise @version above, then upload the file to the repository (same name).
 
@@ -3544,13 +3544,13 @@ SAR_TOOLKIT.run('nudges', function () {
 
   setInterval(scan, CHECK_EVERY_MS);
   scan();
-})();
-});
-
-// #############################################################################################
-// ##  Tech Board Hours  —  from tekmetric-tech-board-hours.user.js v1.3 (copied unchanged)
-// #############################################################################################
-SAR_TOOLKIT.run('techhours', function () {
+})();
+});
+
+// #############################################################################################
+// ##  Tech Board Hours  —  from tekmetric-tech-board-hours.user.js v1.3 (copied unchanged)
+// #############################################################################################
+SAR_TOOLKIT.run('techhours', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
 //   To push a change: raise @version above, then upload the file to the repository (same name).
 
@@ -3821,13 +3821,13 @@ SAR_TOOLKIT.run('techhours', function () {
     pending = setTimeout(() => { pending = null; tick(); }, 400);
   }).observe(document.body, { childList: true, subtree: true });
   tick();
-})();
-});
-
-// #############################################################################################
-// ##  Inspection Helper  —  from tekmetric-inspection-helper.user.js v2.20 (copied unchanged)
-// #############################################################################################
-SAR_TOOLKIT.run('inspection', function () {
+})();
+});
+
+// #############################################################################################
+// ##  Inspection Helper  —  from tekmetric-inspection-helper.user.js v2.20 (copied unchanged)
+// #############################################################################################
+SAR_TOOLKIT.run('inspection', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
 //   To push a change: raise @version above, then upload the file to the repository (same name).
 
@@ -5207,13 +5207,13 @@ SAR_TOOLKIT.run('inspection', function () {
     d.querySelector('.sar-items').appendChild(el);
   }
   // ===== end shared tool dock =====
-})();
-});
-
-// #############################################################################################
-// ##  TV Mode  —  from tekmetric-tv-mode.user.js v3.19 (copied unchanged)
-// #############################################################################################
-SAR_TOOLKIT.run('tvmode', function () {
+})();
+});
+
+// #############################################################################################
+// ##  TV Mode  —  from tekmetric-tv-mode.user.js v3.19 (copied unchanged)
+// #############################################################################################
+SAR_TOOLKIT.run('tvmode', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
 //   To push a change: raise @version above, then upload the file to the repository (same name).
 
@@ -6194,13 +6194,13 @@ SAR_TOOLKIT.run('tvmode', function () {
 
   apply();
   if (on && page() === 'tech' && (!cache.ts || Date.now() - cache.ts > CHECK_MIN * 60000 || !cache.summary)) runTally();
-})();
-});
-
-// #############################################################################################
-// ##  New Vehicle Announcer  —  from tekmetric-new-vehicle-announcer.user.js v1.7 (copied unchanged)
-// #############################################################################################
-SAR_TOOLKIT.run('announcer', function () {
+})();
+});
+
+// #############################################################################################
+// ##  New Vehicle Announcer  —  from tekmetric-new-vehicle-announcer.user.js v1.7 (copied unchanged)
+// #############################################################################################
+SAR_TOOLKIT.run('announcer', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
 //   To push a change: raise @version above, then upload the file to the repository (same name).
 
@@ -6448,13 +6448,13 @@ SAR_TOOLKIT.run('announcer', function () {
     else checkFresh();                                          // keep the click alive — check in a hidden frame instead
   }, REFRESH_MIN * 60000);
   check();
-})();
-});
-
-// #############################################################################################
-// ##  Sheet Announcer  —  from tekmetric-sheet-announcer.user.js v1.2 (copied unchanged)
-// #############################################################################################
-SAR_TOOLKIT.run('sheetann', function () {
+})();
+});
+
+// #############################################################################################
+// ##  Sheet Announcer  —  from tekmetric-sheet-announcer.user.js v1.2 (copied unchanged)
+// #############################################################################################
+SAR_TOOLKIT.run('sheetann', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
 //   To push a change: raise @version above, then upload the file to the repository (same name).
 
@@ -6666,13 +6666,13 @@ SAR_TOOLKIT.run('sheetann', function () {
   setInterval(() => { if (!isLeader() || !SHEET_TABS[shopId()]) return; const SEEN = seenKey(shopId()); try { const p = JSON.parse(localStorage.getItem(SEEN) || 'null'); if (p) { p.ts = Date.now(); localStorage.setItem(SEEN, JSON.stringify(p)); } } catch {} }, 60000);
   setInterval(check, CHECK_SEC * 1000);
   setTimeout(check, 3000);
-})();
-});
-
-// #############################################################################################
-// ##  RO Status Announcer (Q/C, Finished checking)  —  from tekmetric-status-announcer.user.js v2.0 (copied unchanged)
-// #############################################################################################
-SAR_TOOLKIT.run('statusann', function () {
+})();
+});
+
+// #############################################################################################
+// ##  RO Status Announcer (Q/C, Finished checking)  —  from tekmetric-status-announcer.user.js v2.0 (copied unchanged)
+// #############################################################################################
+SAR_TOOLKIT.run('statusann', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
 //   To push a change: raise @version above, then upload the file to the repository (same name).
 
@@ -6863,13 +6863,13 @@ SAR_TOOLKIT.run('statusann', function () {
   check();
 
   window.__jsa = { readBoard, WATCH };   // for testing in the console
-})();
-});
-
-// #############################################################################################
-// ##  Appointment Reminders (on with Follow Up)  —  from tekmetric-appt-reminders.user.js v1.2 (copied unchanged)
-// #############################################################################################
-SAR_TOOLKIT.run('apptrem', function () {
+})();
+});
+
+// #############################################################################################
+// ##  Appointment Reminders (on with Follow Up)  —  from tekmetric-appt-reminders.user.js v1.3 (copied unchanged)
+// #############################################################################################
+SAR_TOOLKIT.run('apptrem', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
 //   To push a change: raise @version above, then upload the file to the repository (same name).
 
@@ -7066,11 +7066,34 @@ SAR_TOOLKIT.run('apptrem', function () {
   // ================= READ THE APPOINTMENTS ON THE CALENDAR (display only) =================
   // Each calendar box (.rbc-event) carries Tekmetric's own appointment record (React props): id, startTime, status,
   // customer {firstName, phone[] {number, textable}}, vehicle {year, make, model}. Boxes with no client = blocked time.
-  function recordOf(el) {
-    const k = Object.keys(el).find((x) => x.startsWith('__reactFiber'));
-    let f = k && el[k];
-    for (let i = 0; f && i < 15; i++, f = f.return) { const p = f.memoizedProps; if (p && p.event && p.event.id) return p.event; }
-    return null;
+  // Those props live in the PAGE's JavaScript. The Chrome extension and Tampermonkey run this script walled off from it
+  // (they see the page, not its JavaScript objects), so a tiny reader is put into the page itself (a <script> tag;
+  // Tekmetric has no CSP). It tags each box with data-sar-appt="<id>" and hands back only what the list needs, as text.
+  function PAGE_READER(key) {
+    const out = [];
+    document.querySelectorAll('.rbc-event').forEach((el) => {
+      const k = Object.keys(el).find((x) => x.startsWith('__reactFiber'));
+      let f = k && el[k], ev = null;
+      for (let i = 0; f && i < 15; i++, f = f.return) { const p = f.memoizedProps; if (p && p.event && p.event.id) { ev = p.event; break; } }
+      if (!ev) return;
+      el.setAttribute('data-sar-appt', String(ev.id));
+      const c = ev.customer, v = ev.vehicle || {};
+      out.push({ id: String(ev.id), startTime: ev.startTime, status: ev.status, title: ev.title,
+        customer: c ? { firstName: c.firstName, contactFirstName: c.contactFirstName, phone: (c.phone || []).map((p) => ({ number: p.number, textable: p.textable })) } : null,
+        vehicle: { year: v.year, make: v.make, model: v.model } });
+    });
+    document.dispatchEvent(new CustomEvent(key, { detail: JSON.stringify(out) }));
+  }
+  function pageRecords() {
+    return new Promise((res) => {
+      const key = 'sar-rem-read-' + Math.random().toString(36).slice(2);
+      const t = setTimeout(() => res(null), 3000);
+      document.addEventListener(key, (e) => { clearTimeout(t); try { res(JSON.parse(e.detail || '[]')); } catch { res(null); } }, { once: true });
+      const s = document.createElement('script');
+      s.textContent = `(${PAGE_READER.toString()})(${JSON.stringify(key)});`;
+      (document.head || document.documentElement).appendChild(s);
+      s.remove();
+    });
   }
   const dayUrl = (shop, day) => `/admin/shop/${shop}/appointments?view=day&dayViewResource=DEFAULT&date=${day}`;
   const pageDate = () => (new URLSearchParams(location.search).get('date') || '').slice(0, 10);
@@ -7082,12 +7105,20 @@ SAR_TOOLKIT.run('apptrem', function () {
   async function readDay(day) {
     for (let i = 0; i < 60 && !calLabelOk(day); i++) await sleep(250);
     if (!calLabelOk(day)) return null;
-    // wait for the boxes to settle (same count twice in a row)
+    // wait for the boxes to load and settle: at least 3 s, then the same count twice in a row; an empty-looking day
+    // gets up to 10 s (a slow PC may still be loading)
     let n = -1;
-    for (let i = 0; i < 12; i++) { await sleep(700); const c = document.querySelectorAll('.rbc-event').length; if (c === n && i >= 2) break; n = c; }
+    for (let i = 0; i < 16; i++) {
+      await sleep(700);
+      const c = document.querySelectorAll('.rbc-event').length;
+      if (c === n && i >= 4 && (c > 0 || i >= 13)) break;
+      n = c;
+    }
+    const recs = await pageRecords();
+    // boxes on screen but no records read = the reader didn't work: say so instead of "no appointments"
+    if (!recs || (!recs.length && document.querySelectorAll('.rbc-event').length)) return null;
     const seen = new Set(), out = [];
-    document.querySelectorAll('.rbc-event').forEach((el) => {
-      const e = recordOf(el);
+    recs.forEach((e) => {
       if (!e || seen.has(e.id)) return;
       seen.add(e.id);
       const start = new Date(e.startTime);
@@ -7149,7 +7180,7 @@ SAR_TOOLKIT.run('apptrem', function () {
       if (!onAppts() || pageDate() !== todo) { location.assign(dayUrl(run.shop, todo)); return; }
       showPanel(`Reading ${shortDay(todo)} on the calendar…`);
       const list = await readDay(todo);
-      if (!list) { showPanel(`⚠ The calendar didn't open on ${shortDay(todo)}. <button class="retry">Try again</button>`); return; }
+      if (!list) { showPanel(`⚠ Couldn't read the appointments for ${shortDay(todo)} on the calendar. <button class="retry">Try again</button>`); return; }
       const r2 = getRun(); if (!r2) return;
       r2.appts[todo] = list; setRun(r2);
       return continueRun();
@@ -7291,7 +7322,8 @@ SAR_TOOLKIT.run('apptrem', function () {
   async function openText(a, to) {
     const run = getRun(), set = settings();
     if (!run) return;
-    const card = [...document.querySelectorAll('.rbc-event')].find((el) => { const e = recordOf(el); return e && String(e.id) === a.id; });
+    await pageRecords();     // (re)tags the boxes with data-sar-appt
+    const card = [...document.querySelectorAll('.rbc-event[data-sar-appt]')].find((el) => el.getAttribute('data-sar-appt') === a.id);
     if (!card) { flash('⚠ Couldn\'t find that appointment on the calendar.'); return; }
     // close any open texting box first, so we never type into the wrong client's thread
     const old = chatBox(); if (old) { const x = chatPanel(old).querySelector('svg[data-testid=CloseIcon]'); if (x) x.closest('button').click(); await sleep(500); }
@@ -7557,13 +7589,13 @@ SAR_TOOLKIT.run('apptrem', function () {
     d.querySelector('.sar-items').appendChild(el);
   }
   // ===== end shared tool dock =====
-})();
-});
-
-// #############################################################################################
-// ##  Payroll Tally  —  from tekmetric-payroll-tally.user.js v1.3 (copied unchanged)
-// #############################################################################################
-SAR_TOOLKIT.run('payroll', function () {
+})();
+});
+
+// #############################################################################################
+// ##  Payroll Tally  —  from tekmetric-payroll-tally.user.js v1.3 (copied unchanged)
+// #############################################################################################
+SAR_TOOLKIT.run('payroll', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
 //   To push a change: raise @version above, then upload the file to the repository (same name).
 
@@ -7884,5 +7916,5 @@ SAR_TOOLKIT.run('payroll', function () {
     }
     return { title: w.querySelector('h2'), sub: w.querySelector('.sub'), body: w.querySelector('.body') };
   }
-})();
+})();
 });
