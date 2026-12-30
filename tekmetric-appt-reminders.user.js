@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Appointment Reminders (advisor texts tomorrow's clients)
 // @namespace    spraggins-auto-repair
-// @version      1.6
+// @version      1.7
 // @description  Every weekday afternoon (2:00 PM by default) a banner reminds the advisors to text tomorrow's clients. "Send reminders" opens tomorrow on the Appointments calendar, lists who to text, and "Text" opens Tekmetric's own texting box with the reminder typed in — the advisor presses Send. A shared lock in the Shop TV Board sheet keeps two advisors from working the list at the same time or texting anyone twice.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        GM_xmlhttpRequest
@@ -235,6 +235,12 @@
       const key = 'sar-rem-read-' + Math.random().toString(36).slice(2);
       const t = setTimeout(() => res(null), 3000);
       document.addEventListener(key, (e) => { clearTimeout(t); try { res(JSON.parse(e.detail || '[]')); } catch { res(null); } }, { once: true });
+      // Chrome extension: its page-reader.js runs inside the page and runs the reader for us (a <script> tag added
+      // from the extension doesn't run, 12/30). Tampermonkey: a <script> tag.
+      if (document.documentElement.hasAttribute('data-sar-page-run')) {
+        document.dispatchEvent(new CustomEvent('sar-page-run', { detail: JSON.stringify({ key, code: PAGE_READER.toString() }) }));
+        return;
+      }
       const s = document.createElement('script');
       s.textContent = `(${PAGE_READER.toString()})(${JSON.stringify(key)});`;
       (document.head || document.documentElement).appendChild(s);

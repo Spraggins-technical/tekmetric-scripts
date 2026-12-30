@@ -6718,7 +6718,7 @@ SAR_TOOLKIT.run('statusann', function () {
 });
 
 // #############################################################################################
-// ##  Appointment Reminders (on with Follow Up)  -  from tekmetric-appt-reminders.user.js v1.6 (copied unchanged)
+// ##  Appointment Reminders (on with Follow Up)  -  from tekmetric-appt-reminders.user.js v1.7 (copied unchanged)
 // #############################################################################################
 SAR_TOOLKIT.run('apptrem', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
@@ -6945,6 +6945,12 @@ SAR_TOOLKIT.run('apptrem', function () {
       const key = 'sar-rem-read-' + Math.random().toString(36).slice(2);
       const t = setTimeout(() => res(null), 3000);
       document.addEventListener(key, (e) => { clearTimeout(t); try { res(JSON.parse(e.detail || '[]')); } catch { res(null); } }, { once: true });
+      // Chrome extension: its page-reader.js runs inside the page and runs the reader for us (a <script> tag added
+      // from the extension doesn't run, 12/30). Tampermonkey: a <script> tag.
+      if (document.documentElement.hasAttribute('data-sar-page-run')) {
+        document.dispatchEvent(new CustomEvent('sar-page-run', { detail: JSON.stringify({ key, code: PAGE_READER.toString() }) }));
+        return;
+      }
       const s = document.createElement('script');
       s.textContent = `(${PAGE_READER.toString()})(${JSON.stringify(key)});`;
       (document.head || document.documentElement).appendChild(s);

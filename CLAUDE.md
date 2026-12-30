@@ -146,7 +146,9 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
   (isolated world): they see the DOM but NOT React's `__reactFiber…` keys on elements.** Testing with `javascript_tool`
   runs in the page and hides this (appointment reminders ≤1.3 read an empty calendar on real PCs, 12/30). To read page
   data, put a small function into the page with a `<script>` tag (Tekmetric has no CSP) and pass results back as a
-  string in a CustomEvent (see `PAGE_READER` in tekmetric-appt-reminders). Also: the owner's own Chrome runs the
+  string in a CustomEvent (see `PAGE_READER` in tekmetric-appt-reminders). In the extension a <script> tag added by a
+  content script does NOT run (no error shown, 12/30): the extension has `page-reader.js` (content script, `"world": "MAIN"`,
+  no permission needed) that runs a reader function sent as text in a `sar-page-run` event. Also: the owner's own Chrome runs the
   installed scripts in test tabs too, and they share the page's localStorage/sessionStorage with injected test copies.
 - Appointments calendar (react-big-calendar): each box is `.rbc-event`; its React props (`__reactFiber…` → `memoizedProps.event`)
   are Tekmetric's appointment record: `id`, `startTime` (UTC ISO), `status` (NONE / ARRIVED / NO_SHOW / CANCELED), `title`
@@ -203,7 +205,7 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
   read the open RO's own JSON (above). "Mark called" = `bgcall` row; hides the line 14 days (Options).
 - Settings on the extension Options page; in Tampermonkey the defaults apply (no settings page there).
 
-## Appointment reminders (tekmetric-appt-reminders 1.6)
+## Appointment reminders (tekmetric-appt-reminders 1.7)
 - Owner's spec 12/30 (no Tekmetric Marketing). Nothing is ever sent automatically: "Text" only types the reminder into
   Tekmetric's texting box, the advisor presses Send. Never text a real client while testing (only the owner's test client).
 - Banner: plain in-page clock check once a minute (owner's choice 12/30: no `chrome.alarms`, so no new `alarms`
