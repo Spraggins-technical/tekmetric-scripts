@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Oil Sticker (send to sticker printer)
 // @namespace    spraggins-auto-repair
-// @version      1.4
+// @version      1.5
 // @description  Adds a "🖨 Oil Sticker" button to every RO. It fills in the next oil change date (+6 months) and mileage (+5,000, or +7,500 for diesels) and sends the sticker to the DYMO printer on the shop TV computer.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        GM_xmlhttpRequest
@@ -131,7 +131,7 @@
   const wrap = document.createElement('div');
   wrap.id = 'jos-btn';
   wrap.innerHTML = '<button class="go">🖨 Oil Sticker</button>';
-  sarDock(wrap, 5);
+  sarDock(wrap, 6);   // dock order: after BG Plans (5)
   wrap.querySelector('.go').onclick = openPop;
   setInterval(() => { wrap.style.display = onRO() ? '' : 'none'; if (!onRO()) { const p = document.getElementById('jos-pop'); if (p) p.remove(); } }, 800);
 

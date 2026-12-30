@@ -69,6 +69,13 @@ $body
 }
 $toolkitFile = $sections.ToString() + "`n"
 
+# ---- BG plan rules for the Options page ("Import BG plans"), copied unchanged from tekmetric-bg-lpp.user.js ----
+$lppText = [IO.File]::ReadAllText((Join-Path $root 'tekmetric-bg-lpp.user.js'), $utf8) -replace "`r`n", "`n"
+$rm = [regex]::Match($lppText, '(?s)\n[ \t]*// ===== BG plan rules[^\n]*\n(.*?)\n[ \t]*// ===== end BG plan rules =====')
+if (-not $rm.Success) { throw 'No "BG plan rules" block in tekmetric-bg-lpp.user.js' }
+$rulesFile = "// Made by build-extension.ps1 from tekmetric-bg-lpp.user.js (the `"BG plan rules`" block) - don't edit here.`n" +
+  "// Used by the Options page (Import BG plans) and tests/bg-plans-test.html.`n'use strict';`n" + $rm.Groups[1].Value + "`n"
+
 # ---- blank BG sheets go inside the extension (background.js answers BG LPP's GitHub download from these) ----
 $bgOut = Join-Path $ext 'bg'
 New-Item -ItemType Directory -Force $bgOut | Out-Null
@@ -93,7 +100,7 @@ foreach ($f in $features) {
 }
 
 # ---- write, and raise the version if anything changed ----
-foreach ($pair in @(@('features.js', $featuresFile), @('toolkit.js', $toolkitFile))) {
+foreach ($pair in @(@('features.js', $featuresFile), @('toolkit.js', $toolkitFile), @('bg-rules.js', $rulesFile))) {
   $p = Join-Path $ext $pair[0]
   $new = $pair[1] -replace "`r`n", "`n"
   $old = if (Test-Path $p) { [IO.File]::ReadAllText($p, $utf8) } else { '' }

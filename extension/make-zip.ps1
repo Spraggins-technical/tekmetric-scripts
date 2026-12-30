@@ -14,8 +14,8 @@ $zip  = Join-Path $root 'spraggins-tools.zip'
 
 & (Join-Path $ext 'build-extension.ps1') -Version $Version
 
-$files = @('manifest.json', 'background.js', 'gm-shim.js', 'features.js', 'loader.js', 'toolkit.js',
-  'options.html', 'options.js', 'options.css', 'popup.html', 'popup.js', 'privacy.html',
+$files = @('manifest.json', 'background.js', 'gm-shim.js', 'features.js', 'loader.js', 'toolkit.js', 'bg-rules.js',
+  'options.html', 'options.js', 'options-bg.js', 'options.css', 'popup.html', 'popup.js', 'privacy.html',
   'lib/pdf-lib.min.js', 'lib/pdf.min.js', 'lib/pdf.worker.min.js',
   'bg/BG_LPP_Gas_Delivery_Sheet.pdf', 'bg/BG_LPP_Diesel_Delivery_Sheet.pdf',
   'icon-16.png', 'icon-48.png', 'icon-128.png')

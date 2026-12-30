@@ -15,3 +15,15 @@ label { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: po
 .note { font-size: 12px; color: #8a4b00; background: #fff4e0; border-radius: 6px; padding: 7px 9px; margin: 12px 0 0; }
 .foot { font-size: 12px; color: #888; margin: 18px 0 0; }
 .foot a { color: #1565c0; }
+.box.wide { max-width: 760px; }
+.grid { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: center; }
+.grid label { justify-content: space-between; }
+.grid input { width: 90px; padding: 4px 6px; border: 1px solid #bbb; border-radius: 5px; font: inherit; }
+.hint { font-size: 12px; color: #888; }
+textarea { width: 100%; box-sizing: border-box; font: 12px Consolas, monospace; border: 1px solid #bbb; border-radius: 6px; padding: 6px; }
+code { background: #f1f3f5; border-radius: 3px; padding: 0 3px; font-size: 12px; }
+table.pv { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+table.pv th { text-align: left; color: #666; border-bottom: 1px solid #ddd; padding: 3px; }
+table.pv td { border-bottom: 1px solid #f0f0f0; padding: 3px; vertical-align: top; }
+table.pv tr.bad td { background: #fff4e0; }
+.err { color: #c62828; }

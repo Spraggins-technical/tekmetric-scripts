@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Alignment Results (Hunter computer)
 // @namespace    spraggins-auto-repair
-// @version      2.4
+// @version      2.5
 // @description  Install on the Hunter alignment computer. "📐 Alignment" button on an open RO: pick the WinAlign printout (PDF) and it adds a Customer Concern "Alignment results" with a plain-English description and the PDF attached.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @require      https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js
@@ -371,7 +371,7 @@
   const btn = wrap.querySelector('.go'), input = wrap.querySelector('input');
   btn.onclick = () => { input.value = ''; input.click(); };
   input.onchange = () => { const fs = [...input.files]; if (fs.length) pickFiles(fs); };
-  sarDock(wrap, 6);
+  sarDock(wrap, 7);   // dock order: last
   // only on an RO page (the printout goes on the RO that's open)
   const showBtn = () => { wrap.style.display = roHere() ? '' : 'none'; };
   showBtn(); setInterval(showBtn, 800);

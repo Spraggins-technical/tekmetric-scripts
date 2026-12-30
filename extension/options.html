@@ -29,7 +29,37 @@
 
     <p class="foot">Version <span id="ver"></span> · <a href="privacy.html" target="_blank">What this extension stores and sends</a></p>
   </main>
+
+  <main class="box wide">
+    <h1>📋 BG plan reminders</h1>
+    <p class="sub">Used by "📋 BG Plans" and the banner on BG plan ROs. Saved on this computer only.</p>
+    <div class="grid">
+      <label>Default miles per month <input type="number" id="bg-milesPerMonth" min="100" step="100"></label>
+      <span class="hint">used when a vehicle has only one BG visit on file</span>
+      <label>"Coming due" within (miles) <input type="number" id="bg-comingDue" min="100" step="100"></label>
+      <span class="hint">before the due mileage</span>
+      <label>Hide after "Mark called" (days) <input type="number" id="bg-hideCalledDays" min="1" step="1"></label>
+      <span class="hint">the line comes back after this</span>
+      <label>Show lapsed up to (miles past) <input type="number" id="bg-lapsedShow" min="0" step="500"></label>
+      <span class="hint">past the 500-mile grace; older ones drop off the list</span>
+    </div>
+    <div class="row"><span></span><span><span id="bg-msg" class="msg"></span> <button id="bg-save" class="go">Save</button></span></div>
+
+    <h2>Import BG plans (one time)</h2>
+    <p class="sub">For BG plans sold before this feature. One line per RO, pasted from a spreadsheet (tab between columns) or with
+      commas: <b>RO#, date, miles, BG part numbers, vehicle</b>, and the VIN last if you have it (it links the plan to the car in Tekmetric).
+      Part numbers go in one column with spaces between them, e.g. <code>115 109 208 261</code> (two cans: <code>261x2</code>).
+      No client names, phone numbers or emails.</p>
+    <p class="sub">Example: <code>41234, 3/15/2026, 48,200, 115 109 208 106 310, 2019 Toyota Camry</code></p>
+    <div class="row" style="justify-content:flex-start">Shop: <label><input type="radio" name="bg-shop" value="10130" checked> Longview</label>
+      <label><input type="radio" name="bg-shop" value="12649"> Tyler</label></div>
+    <textarea id="bg-paste" rows="7" placeholder="RO#, date, miles, BG part numbers, vehicle (, VIN)"></textarea>
+    <div class="row"><button id="bg-check">Check the lines</button><span><span id="bg-imsg" class="msg"></span> <button id="bg-send" class="go" disabled>Send to BG Plans</button></span></div>
+    <div id="bg-preview"></div>
+  </main>
   <script src="features.js"></script>
+  <script src="bg-rules.js"></script>
   <script src="options.js"></script>
+  <script src="options-bg.js"></script>
 </body>
 </html>
