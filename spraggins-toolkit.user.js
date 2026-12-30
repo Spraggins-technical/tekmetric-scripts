@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Spraggins Toolkit (all Tekmetric add-ons in one)
 // @namespace     spraggins-auto-repair
-// @version       1.33
+// @version       1.34
 // @description   Every Spraggins Tekmetric add-on in one script. Tampermonkey icon -> "Toolkit settings" to tick which ones this computer uses (Advisor, Tech, TV PC, Announcer PC, Payroll presets).
 // @match         https://shop.tekmetric.com/*
 // @match         https://shop.usautoforce.com/*
@@ -6867,7 +6867,7 @@ SAR_TOOLKIT.run('statusann', function () {
 });
 
 // #############################################################################################
-// ##  Appointment Reminders (on with Follow Up)  —  from tekmetric-appt-reminders.user.js v1.7 (copied unchanged)
+// ##  Appointment Reminders (on with Follow Up)  —  from tekmetric-appt-reminders.user.js v1.8 (copied unchanged)
 // #############################################################################################
 SAR_TOOLKIT.run('apptrem', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
@@ -6883,8 +6883,10 @@ SAR_TOOLKIT.run('apptrem', function () {
   - "Text" opens Tekmetric's texting box for that client with the reminder typed in. Read it, press Tekmetric's Send.
     The line turns "sent" when the message shows up in the thread. If it doesn't, click "Mark sent".
     NOTHING is ever sent by this script.
-  - Only one advisor can work the list. The first one to click "Send reminders" gets it, everybody else sees
-    "Christian already started these". If that advisor stops for 15 minutes, anyone can "Take over" and finish the rest.
+  - Any advisor can open the list at any time (no lock, owner 12/30). Each line shows "sent · Christian 2:14" once
+    anyone sent it (re-read every 20 s), and the top says who else has the list open right now.
+  - Double check: before typing, Text looks at the client's conversation. If this reminder is already there, it types
+    nothing and offers "Mark sent" or "Text anyway".
   - Skipped: arrived, canceled and no-show appointments, and clients with no phone number that has texting on.
   - Which number: the one the client was last texted at (from the thread), else the only number with texting on.
     Two or more numbers and no texts yet: the line shows a "Text …1234" button for each, the advisor picks.
@@ -6903,7 +6905,8 @@ SAR_TOOLKIT.run('apptrem', function () {
   const REM_TAB     = 'Reminders';                 // formula tab: the claim/sent/done rows out of "Sticker Requests"
   const FORM_URL    = 'https://docs.google.com/forms/d/e/1FAIpQLScnR3gxJSsISBJ7ozBFPh3cj0Hgui8XpSGWMU_ClPP_gq7t8g/formResponse';
   const FORM_FIELD  = 'entry.1398448748';
-  const EXPIRE_MS   = 15 * 60000;                  // a claim with no activity for this long can be taken over
+  const HERE_MS     = 5 * 60000;                   // an "I'm in the list" check-in younger than this = that advisor is in it now
+  const CHECKIN_MS  = 2 * 60000;                   // check in this often while the list is open
   const TZ          = 'America/Chicago';           // both shops
   // Options page (chrome.storage 'gm:reminders-settings'); in Tampermonkey these defaults apply.
   const DEFAULTS = {
@@ -6989,12 +6992,12 @@ SAR_TOOLKIT.run('apptrem', function () {
     return me;
   }
 
-  // ================= THE SHARED LOCK (Reminders tab of the Shop TV Board sheet) =================
+  // ================= SHARED STATUS (Reminders tab of the Shop TV Board sheet) =================
   // Rows (through the Google Form, no client names or phone numbers):
-  //   {type:'claim', shop, forDate, days, advisor, pc, time}   "I'm sending these"
+  //   {type:'claim', shop, forDate, days, advisor, pc, time}   "I'm in the list" check-in (no lock since 1.8)
   //   {type:'sent',  shop, forDate, appointmentId, advisor, pc, time}
   //   {type:'done',  shop, forDate, advisor, pc, time, sent, total}
-  // The tab lists them in the order Google got them, so the first claim for a shop + date wins, even in the same second.
+  // The tab lists them in the order Google got them.
   function parseCSV(t) {
     const rows = []; let row = [], cell = '', q = false;
     for (let i = 0; i < t.length; i++) {
@@ -7039,34 +7042,30 @@ SAR_TOOLKIT.run('apptrem', function () {
   }
   const sameRow = (a, b) => a.type === b.type && a.pc === b.pc && +a.time === +b.time;
 
-  // Who owns the batch, what's been sent. Claims only count once the sheet shows them (so every PC agrees);
-  // this computer's own "sent" rows count right away.
+  // No lock (owner 12/30: one office, anyone may work the list). What every PC sees:
+  //   sent  = which appointments got their reminder, and by whom (this computer's own rows count right away)
+  //   here  = who else has the list open now ("claim" rows are a "I'm in the list" check-in, posted on opening and
+  //           every 2 minutes while the list is open; one younger than 5 minutes = still in)
+  //   done  = everybody on the list got one ("done" row with total > 0), or an advisor clicked "Nothing to send"
+  //           (how:'nothing'). Versions up to 1.3 posted 0-of-0 rows by themselves (12/30): those are ignored.
   function batchState(rows, shop, forDate, now) {
     const mine = rows.filter((x) => String(x.shop) === String(shop) && x.forDate === forDate);
     localRows().filter((x) => !!x.test === TEST && String(x.shop) === String(shop) && x.forDate === forDate && x.type === 'sent' && !mine.some((y) => sameRow(x, y)))
       .forEach((x) => mine.push({ ...x, fts: +x.time, local: true }));
-    let owner = null, last = 0, done = null, started = 0;
-    const sent = {};
+    let done = null, first = 0;
+    const sent = {}, here = {};
     mine.forEach((r) => {
       if (r.type === 'claim') {
-        if (!owner) { owner = r; last = r.fts; started = r.fts; }
-        else if (r.pc === owner.pc) last = Math.max(last, r.fts);
-        else if (r.fts - last > EXPIRE_MS && !done) { owner = r; last = r.fts; started = r.fts; }   // took over a stopped batch
-        else if (r.takeover && r.advisor && r.advisor === owner.advisor && !done) { owner = r; last = r.fts; }   // same advisor, other computer
+        if (!first) first = r.fts;
+        if (r.pc !== PC && now - r.fts < HERE_MS && (!here[r.pc] || here[r.pc].fts < r.fts)) here[r.pc] = r;
       } else if (r.type === 'sent') {
         const id = String(r.appointmentId);
         if (!sent[id]) sent[id] = r;
-        if (owner && r.pc === owner.pc) last = Math.max(last, r.fts);
-      // "done, 0 of 0" counts only when an advisor clicked "Nothing to send" (how:'nothing'). Versions up to 1.3 couldn't read
-      // the calendar and posted 0-of-0 by themselves (12/30), so those rows are ignored.
-      } else if (r.type === 'done' && owner && r.pc === owner.pc && (+r.total > 0 || r.how === 'nothing')) done = r;
+      } else if (r.type === 'done' && (+r.total > 0 || r.how === 'nothing')) done = r;
     });
-    const status = done ? 'done' : !owner ? 'none' : now - last > EXPIRE_MS ? 'stale' : 'active';
-    return { status, owner, last, started, sent, done, sentCount: Object.keys(sent).length, ok: rows.ok !== false };
+    const others = [...new Set(Object.values(here).map((r) => r.advisor || 'Another advisor'))];
+    return { done, sent, others, first, sentCount: Object.keys(sent).length, ok: rows.ok !== false };
   }
-  const iOwn = (st) => !!(st.owner && st.owner.pc === PC && st.status === 'active');
-  // the claim is in this advisor's own name but from another computer/browser (or this browser lost its id)
-  const mineElsewhere = (st) => !!(st.owner && st.owner.pc !== PC && me && st.owner.advisor === me && st.status === 'active');
 
   // ================= READ THE APPOINTMENTS ON THE CALENDAR (display only) =================
   // Each calendar box (.rbc-event) carries Tekmetric's own appointment record (React props): id, startTime, status,
@@ -7165,22 +7164,23 @@ SAR_TOOLKIT.run('apptrem', function () {
       .replace(/\{vehicle\}/g, a.vehicle || 'vehicle').replace(/\{day\}/g, day).replace(/\{time\}/g, clock(a.start));
   }
 
-  // "Send reminders" / "Take over" clicked
-  async function startRun(takeover) {
+  // "Send reminders" / "📨 Reminders" clicked: open the list (anyone, any time)
+  async function startRun() {
     const shop = shopId(), set = settings(), b = batchFor(new Date(), set);
-    await whoAmI();
-    const rows = await readSheet(true);
-    const st = batchState(rows, shop, b.forDate, Date.now());
-    if (st.status === 'active' && st.owner.pc !== PC && !(takeover && mineElsewhere(st))) { flash(`${st.owner.advisor || 'Another advisor'} already started these (${clock(st.started)}).`); refreshBanner(true); return; }
-    if (st.status === 'stale' && !takeover && st.owner.pc !== PC) { refreshBanner(true); return; }
-    if (st.status === 'done' && !takeover) { flash(`Reminders were already sent by ${st.done.advisor || 'another advisor'} at ${clock(st.done.fts)}.`); refreshBanner(true); return; }
-    const advisor = await whoAmI();
-    const claim = { type: 'claim', shop, forDate: b.forDate, days: b.days, advisor, pc: PC, time: Date.now() };
-    if (takeover) claim.takeover = true;
-    const okPost = await post(claim);
-    if (!okPost) { flash('⚠ Couldn\'t reach Google. Check the internet and try again.'); return; }
-    setRun({ shop, forDate: b.forDate, days: b.days, claimTime: claim.time, appts: {}, pending: null });
+    const r = getRun();
+    if (r && r.shop === shop && r.forDate === b.forDate) return continueRun();
+    setRun({ shop, forDate: b.forDate, days: b.days, appts: {}, pending: null });
+    await checkIn(true);
     continueRun();
+  }
+  // "I'm in the list" check-in (no client data), on opening and every 2 minutes while the list is open
+  let lastCheckIn = 0;
+  async function checkIn(force) {
+    const run = getRun();
+    if (!run || !document.getElementById('sar-rem-pan') && !force) return;
+    if (!force && Date.now() - lastCheckIn < CHECKIN_MS) return;
+    lastCheckIn = Date.now();
+    await post({ type: 'claim', shop: run.shop, forDate: run.forDate, days: run.days, advisor: await whoAmI(), pc: PC, time: Date.now() });
   }
 
   // read each day on the calendar (one page load per day), then show the list
@@ -7199,7 +7199,7 @@ SAR_TOOLKIT.run('apptrem', function () {
     }
     if (run.pending && run.pending.text) {
       const a = allAppts(run).find((x) => x.id === run.pending.text);
-      if (a && onAppts() && pageDate() === a.day) { const to = run.pending.to; run.pending = null; setRun(run); drawPanel(); openText(a, to); return; }
+      if (a && onAppts() && pageDate() === a.day) { const to = run.pending.to, anyway = !!run.pending.anyway; run.pending = null; setRun(run); drawPanel(); openText(a, to, anyway); return; }
       if (a && (!onAppts() || pageDate() !== a.day)) { location.assign(dayUrl(run.shop, a.day)); return; }
       run.pending = null; setRun(run);
     }
@@ -7208,13 +7208,13 @@ SAR_TOOLKIT.run('apptrem', function () {
   const allAppts = (run) => run.days.flatMap((d) => run.appts[d] || []);
 
   // ================= THE LIST PANEL =================
-  let panelState = null;   // {st, confirmed, watching:{id}, marked:Set}
+  let panelState = null;   // {st, watching:{id}, marked:Set, choose:Set, inThread:Set}
   function panelEl() {
     let p = document.getElementById('sar-rem-pan');
     if (!p) {
       p = document.createElement('div');
       p.id = 'sar-rem-pan';
-      p.innerHTML = '<div class="hd"><span class="tt">📨 Appointment reminders</span><span><button class="mn" title="Make smaller">–</button><button class="cl" title="Close (the list stays claimed for 15 minutes)">✕</button></span></div><div class="bd"></div>';
+      p.innerHTML = '<div class="hd"><span class="tt">📨 Appointment reminders</span><span><button class="mn" title="Make smaller">–</button><button class="cl" title="Close">✕</button></span></div><div class="bd"></div>';
       document.body.appendChild(p);
       p.querySelector('.cl').onclick = () => { setRun(null); p.remove(); panelState = null; refreshBanner(true); };
       p.querySelector('.mn').onclick = () => p.classList.toggle('min');
@@ -7227,18 +7227,6 @@ SAR_TOOLKIT.run('apptrem', function () {
     const rt = p.querySelector('.retry'); if (rt) rt.onclick = () => { const r = getRun(); if (r) { r.appts = {}; setRun(r); } continueRun(); };
   }
 
-  // Wait for this computer's claim to show in the sheet; until then every Text button stays off.
-  async function confirmClaim(run) {
-    for (let i = 0; i < 25; i++) {
-      const rows = await readSheet(true);
-      const st = batchState(rows, run.shop, run.forDate, Date.now());
-      const seen = rows.some((x) => x.type === 'claim' && x.pc === PC && x.forDate === run.forDate && String(x.shop) === String(run.shop));
-      if (seen || st.status === 'done') return st;
-      await sleep(i < 10 ? 2000 : 4000);
-    }
-    return null;
-  }
-
   let drawing = false;
   async function drawPanel(fresh) {
     const run = getRun();
@@ -7246,16 +7234,9 @@ SAR_TOOLKIT.run('apptrem', function () {
     if (drawing) return;
     drawing = true;
     try {
-      const p = panelEl();
-      if (!panelState || panelState.forDate !== run.forDate) panelState = { forDate: run.forDate, st: null, confirmed: false, watching: null, marked: new Set(), choose: new Set() };
-      if (!panelState.confirmed) {
-        p.querySelector('.bd').innerHTML = '<div class="msg">Checking with the Shop TV Board sheet that nobody else started these… (Text buttons are off until then)</div>';
-        const st = await confirmClaim(run);
-        if (!st) { showPanel('⚠ Couldn\'t confirm with the Google sheet. <button class="retry2">Try again</button>'); const b = p.querySelector('.retry2'); if (b) b.onclick = () => drawPanel(true); return; }
-        panelState.confirmed = true; panelState.st = st;
-      } else {
-        panelState.st = batchState(await readSheet(fresh), run.shop, run.forDate, Date.now());
-      }
+      panelEl();
+      if (!panelState || panelState.forDate !== run.forDate) panelState = { forDate: run.forDate, st: null, watching: null, marked: new Set(), choose: new Set(), inThread: new Set() };
+      panelState.st = batchState(await readSheet(fresh), run.shop, run.forDate, Date.now());
       render();
     } finally { drawing = false; }
   }
@@ -7263,53 +7244,52 @@ SAR_TOOLKIT.run('apptrem', function () {
   function render() {
     const run = getRun(), p = document.getElementById('sar-rem-pan');
     if (!run || !p || !panelState || !panelState.st) return;
-    const st = panelState.st, own = iOwn(st), set = settings();
+    const st = panelState.st;
     const list = allAppts(run);
     const toSend = list.filter((a) => !a.skip);
     const nSent = toSend.filter((a) => st.sent[a.id]).length;
-    let head = '';
-    if (st.status === 'done') head = `<div class="st ok">✔ Reminders sent by ${esc(st.done.advisor || '?')} at ${clock(st.done.fts)} (${st.done.sent} of ${st.done.total}). Read only.</div>`;
-    else if (own) head = `<div class="st me">You're sending these · ${nSent} of ${toSend.length} sent</div>`;
-    else if (mineElsewhere(st)) head = `<div class="st lock">You started these at ${clock(st.started)} on another computer or browser. <button class="tk">Continue here</button></div>`;
-    else if (st.owner && st.status === 'active') head = `<div class="st lock">🔒 ${esc(st.owner.advisor || 'Another advisor')} already started these (${clock(st.started)}). Read only.</div>`;
-    else if (st.owner) head = `<div class="st lock">${esc(st.owner.advisor || 'Another advisor')} stopped at ${clock(st.last)} (${nSent} of ${toSend.length} sent). <button class="tk">Take over</button></div>`;
+    let head = st.done && st.done.how === 'nothing' && !toSend.length
+      ? `<div class="st ok">✔ Nothing to send (checked by ${esc(st.done.advisor || '?')} at ${clock(st.done.fts)}).</div>`
+      : `<div class="st me">${nSent} of ${toSend.length} sent</div>`;
+    // nobody is locked out: just say who else has the list open right now
+    if (st.others.length) head += `<div class="st lock">👥 Also in the reminders now: ${esc(st.others.join(', '))}. Check the line says "to send" before you text.</div>`;
     const lines = run.days.map((d) => {
       const day = (run.appts[d] || []);
       return `<div class="dy">${esc(shortDay(d))}${day.length ? '' : ' — no appointments'}</div>` + day.map((a) => {
         const s = st.sent[a.id];
-        const stat = s ? `<span class="sn">✔ sent by ${esc(s.advisor || '?')} ${clockShort(s.fts)}</span>` : a.skip ? `<span class="sk">skipped — ${esc(a.skip)}</span>` : '<span class="ts">to send</span>';
-        const can = own && !s && !a.skip;
+        const stat = s ? `<span class="sn">✔ ${s.how === 'thread' ? 'already in the conversation' : 'sent'} · ${esc(s.advisor || '?')} ${clockShort(s.fts)}</span>` : a.skip ? `<span class="sk">skipped — ${esc(a.skip)}</span>` : '<span class="ts">to send</span>';
+        const dupe = panelState.inThread.has(a.id);
+        const can = !s && !a.skip;
         const watching = panelState.watching && panelState.watching.id === a.id;
         return `<div class="ln${s ? ' done' : ''}${a.skip ? ' skip' : ''}" data-id="${esc(a.id)}">
           <span class="tm">${clock(a.start)}</span><span class="nm">${esc(a.first || '?')}</span><span class="vh">${esc(a.vehicle)}${a.skip ? '' : `<span class="to">${a.used ? 'to …' + esc(a.used) : (a.nums || []).length > 1 ? (a.nums.length) + ' numbers' : (a.nums || []).length ? 'to …' + esc(a.nums[0]) : ''}</span>`}</span>${stat}
-          <span class="bt">${can && panelState.choose.has(a.id) ? a.nums.map((n) => `<button class="tx" data-to="${esc(n)}">Text …${esc(n)}</button>`).join('') : can ? `<button class="tx">${watching ? 'Text again' : 'Text'}</button>` : ''}${can && (watching || panelState.marked.has(a.id)) ? '<button class="mk">Mark sent</button>' : ''}</span></div>`;
+          <span class="bt">${can && dupe ? '<button class="mk">Mark sent</button><button class="tx" data-anyway="1">Text anyway</button>'
+            : can && panelState.choose.has(a.id) ? a.nums.map((n) => `<button class="tx" data-to="${esc(n)}">Text …${esc(n)}</button>`).join('')
+            : can ? `<button class="tx">${watching ? 'Text again' : 'Text'}</button>${watching || panelState.marked.has(a.id) ? '<button class="mk">Mark sent</button>' : ''}` : ''}</span></div>`;
       }).join('');
     }).join('');
-    const left = toSend.filter((a) => !st.sent[a.id]).length;
     p.querySelector('.bd').innerHTML = head + lines +
-      (own ? `<div class="ft">${left ? `<button class="fin">I'm finished (${left} not sent)</button>` : ''}${!list.length ? '<button class="rd">Read the calendar again</button>' : ''}${!toSend.length ? '<button class="fin">Nothing to send</button>' : ''}<span class="note">Nothing is sent by this list: press Send in Tekmetric's texting box. Message wording: extension Options.</span></div>` : '');
+      `<div class="ft">${!list.length ? '<button class="rd">Read the calendar again</button>' : ''}${!toSend.length && !st.done ? '<button class="fin">Nothing to send</button>' : ''}<span class="note">Nothing is sent by this list: press Send in Tekmetric's texting box. Message wording: extension Options.</span></div>`;
     p.querySelectorAll('.ln').forEach((ln) => {
       const a = list.find((x) => x.id === ln.dataset.id);
       const mk = ln.querySelector('.mk');
-      ln.querySelectorAll('.tx').forEach((tx) => { tx.onclick = () => textClicked(a, tx.dataset.to || a.used || ''); });
-      if (mk) mk.onclick = () => markSent(a, 'button');
+      ln.querySelectorAll('.tx').forEach((tx) => { tx.onclick = () => textClicked(a, tx.dataset.to || a.used || '', !!tx.dataset.anyway); });
+      if (mk) mk.onclick = () => markSent(a, panelState.inThread.has(a.id) ? 'thread' : 'button');
     });
-    const tk = p.querySelector('.tk'); if (tk) tk.onclick = () => { panelState = null; startRun(true); };
-    const fin = p.querySelector('.fin'); if (fin) fin.onclick = () => finish(true);
+    const fin = p.querySelector('.fin'); if (fin) fin.onclick = () => finish();
     const rd = p.querySelector('.rd'); if (rd) rd.onclick = () => { const r = getRun(); if (r) { r.appts = {}; setRun(r); } panelState = null; continueRun(); };
-    // all sent → done by itself. An EMPTY list never finishes by itself (a calendar that hadn't loaded would otherwise
-    // mark the day done on every PC): the advisor clicks "Nothing to send".
-    if (own && list.length && toSend.length && !left && st.status !== 'done' && !panelState.doneSent) finish(false);
+    // everybody on the list got one → "done" (so the banner turns green on every PC). An EMPTY list never finishes by
+    // itself (a calendar that hadn't loaded would mark the day done everywhere): the advisor clicks "Nothing to send".
+    if (toSend.length && nSent === toSend.length && !st.done && !panelState.doneSent) finish();
   }
 
   let finishing = false;
-  async function finish(early) {
+  async function finish() {
     const run = getRun(); if (!run || finishing) return;
-    const st = panelState && panelState.st; if (!st || !iOwn(st)) return;
+    const st = panelState && panelState.st; if (!st) return;
     const toSend = allAppts(run).filter((a) => !a.skip);
     const sent = toSend.filter((a) => st.sent[a.id]).length;
-    if (early && !confirm(toSend.length ? `Finish with ${toSend.length - sent} not sent? Nobody will be reminded about those.`
-      : 'No appointments to text were found. Mark these reminders as done for everyone?')) return;
+    if (!toSend.length && !confirm('No appointments to text were found. Mark these reminders as done for everyone?')) return;
     finishing = true; panelState.doneSent = true;
     const rec = { type: 'done', shop: run.shop, forDate: run.forDate, advisor: await whoAmI(), pc: PC, time: Date.now(), sent, total: toSend.length };
     if (!toSend.length) rec.how = 'nothing';
@@ -7320,13 +7300,15 @@ SAR_TOOLKIT.run('apptrem', function () {
   }
 
   // ================= TEXT: open Tekmetric's texting box with the reminder typed in =================
-  async function textClicked(a, to) {
+  async function textClicked(a, to, anyway) {
     const run = getRun(); if (!run) return;
-    // check the lock again right before anything is typed
+    // read the sheet again right before anything is typed: someone else may have just sent it
     panelState.st = batchState(await readSheet(true), run.shop, run.forDate, Date.now());
-    if (!iOwn(panelState.st) || panelState.st.sent[a.id]) { render(); flash(panelState.st.sent[a.id] ? 'Already sent.' : 'This list isn\'t yours any more — read only.'); return; }
-    if (!onAppts() || pageDate() !== a.day) { run.pending = { text: a.id, to }; setRun(run); location.assign(dayUrl(run.shop, a.day)); return; }
-    openText(a, to);
+    const s = panelState.st.sent[a.id];
+    if (s) { render(); flash(`Already sent by ${s.advisor || 'another advisor'} at ${clock(s.fts)}.`); return; }
+    if (anyway) panelState.inThread.delete(a.id);
+    if (!onAppts() || pageDate() !== a.day) { run.pending = { text: a.id, to, anyway: !!anyway }; setRun(run); location.assign(dayUrl(run.shop, a.day)); return; }
+    openText(a, to, !!anyway);
   }
   // remember which number this appointment's text went to (shown on the line, used by "Text again")
   function setUsed(a, to) {
@@ -7338,7 +7320,7 @@ SAR_TOOLKIT.run('apptrem', function () {
   const chatBox = () => [...document.querySelectorAll('textarea')].find((t) => /type a message/i.test(t.placeholder || ''));
   const chatPanel = (ta) => ta && (ta.closest('.fixed') || ta.parentElement);
   const bubbles = (panel) => [...panel.querySelectorAll('.whitespace-pre-wrap.break-words')].map((b) => norm(b.textContent));
-  async function openText(a, to) {
+  async function openText(a, to, anyway) {
     const run = getRun(), set = settings();
     if (!run) return;
     await pageRecords();     // (re)tags the boxes with data-sar-appt
@@ -7357,6 +7339,18 @@ SAR_TOOLKIT.run('apptrem', function () {
     const panel = chatPanel(ta);
     await sleep(600);
     if (a.first && !norm(panel.innerText).includes(norm(a.first))) { flash(`⚠ The texting box isn't for ${a.first}. Nothing typed.`); return; }
+    // Double check (owner 12/30): is this reminder already in the conversation (sent from another PC, or by hand)?
+    // Then type nothing; the line offers "Mark sent" or "Text anyway".
+    if (!anyway) {
+      for (let i = 0; i < 10 && !bubbles(panel).length; i++) await sleep(300);    // the thread can load a moment later
+      const want = norm(message(a, set, run)), vh = norm(a.vehicle), tm = norm(clock(a.start));
+      const hit = bubbles(panel).some((b) => b.includes(want) || (b.includes('scheduled with us') && b.includes(tm) && (!vh || b.includes(vh))));
+      if (hit) {
+        if (panelState) { panelState.inThread.add(a.id); render(); }
+        flash(`This reminder is already in ${a.first || 'the client'}'s conversation. Nothing typed. Click "Mark sent", or "Text anyway" if that was an old one.`);
+        return;
+      }
+    }
     // Which number: the one the advisor picked, else the one we last texted (the newest "To: (903) 555-1234" in the
     // "All Messages" thread), else the only number with texting on. Two or more and no history: the advisor picks.
     const nums = a.nums || [];
@@ -7418,6 +7412,7 @@ SAR_TOOLKIT.run('apptrem', function () {
     if (panelState.st.sent[a.id]) return;
     const rec = { type: 'sent', shop: run.shop, forDate: run.forDate, appointmentId: a.id, advisor: await whoAmI(), pc: PC, time: Date.now() };
     if (how === 'button') rec.how = 'marked';
+    if (how === 'thread') rec.how = 'thread';      // the reminder was already in the client's conversation
     panelState.st.sent[a.id] = { ...rec, fts: rec.time };     // shows right away on this computer
     if (panelState.watching && panelState.watching.id === a.id) panelState.watching = null;
     render();
@@ -7425,8 +7420,8 @@ SAR_TOOLKIT.run('apptrem', function () {
     if (!ok) flash('⚠ Couldn\'t reach Google — saved on this computer; it goes to the sheet with the next one.');
     setTimeout(() => drawPanel(true), 4000);
   }
-  // re-check the lock every 20 s while the list is open (another advisor's takeover makes it read only)
-  setInterval(() => { if (document.getElementById('sar-rem-pan') && panelState && panelState.confirmed && getRun()) drawPanel(true); }, 20000);
+  // every 20 s while the list is open: read the sheet again (texts sent from other PCs, who else is in) + check in every 2 min
+  setInterval(() => { if (document.getElementById('sar-rem-pan') && panelState && getRun()) { drawPanel(true); checkIn(false); } }, 20000);
 
   // ================= THE BANNER (every Tekmetric tab at this shop, from the set time) =================
   // A plain clock check in the page once a minute — no background alarms, and it reads only the Reminders tab.
@@ -7439,17 +7434,17 @@ SAR_TOOLKIT.run('apptrem', function () {
     const b = batchFor(now, set);
     let hide = null; try { hide = JSON.parse(localStorage.getItem(HIDE) || 'null'); } catch {}
     const st = batchState(await readSheet(fresh), shopId(), b.forDate, Date.now());
-    const key = `${shopId()}:${b.forDate}:${st.status}`;
+    const status = st.done ? 'done' : st.others.length ? 'here' : st.sentCount ? 'some' : 'none';
+    const key = `${shopId()}:${b.forDate}:${status}`;
     if (hide && hide.key === key && Date.now() < hide.until) { if (old) old.remove(); return; }
     let cls = 'todo', html = '';
     const who = (r) => esc((r && r.advisor) || 'Another advisor');
-    if (!st.ok && st.status === 'none') { if (old) old.remove(); return; }    // sheet unreachable: say nothing rather than something wrong
-    if (st.status === 'done') { cls = 'ok'; html = st.done.total ? `✔ Reminders sent by ${who(st.done)} at ${clock(st.done.fts)} (${st.done.sent} of ${st.done.total})` : `✔ No reminders to send (checked by ${who(st.done)} at ${clock(st.done.fts)})`; }
-    else if (st.status === 'active' && st.owner.pc === PC) { cls = 'busy'; html = `You're sending reminders (started ${clock(st.started)}) <button class="go">Open the list</button>`; }
-    else if (mineElsewhere(st)) { cls = 'busy'; html = `You started reminders at ${clock(st.started)} on another computer or browser <button class="tk">Continue here</button>`; }
-    else if (st.status === 'active') { cls = 'busy'; html = `${who(st.owner)} is sending reminders (started ${clock(st.started)})`; }
-    else if (st.status === 'stale') { cls = 'todo'; html = `${who(st.owner)} started reminders at ${clock(st.started)} but stopped (${st.sentCount} sent) <button class="tk">Take over</button>`; }
-    else html = `${esc(batchLabel(b))}'s appointment reminders haven't been sent. <button class="go">Send reminders</button>`;
+    if (!st.ok && status === 'none') { if (old) old.remove(); return; }    // sheet unreachable: say nothing rather than something wrong
+    const label = esc(batchLabel(b)) + "'s";
+    if (status === 'done') { cls = 'ok'; html = st.done.total ? `✔ ${label} reminders are all sent (${st.done.total}), last one by ${who(st.done)} at ${clock(st.done.fts)}` : `✔ No reminders to send (checked by ${who(st.done)} at ${clock(st.done.fts)})`; }
+    else if (status === 'here') { cls = 'busy'; html = `${esc(st.others.join(', '))} ${st.others.length > 1 ? 'are' : 'is'} in the reminders now (${st.sentCount} sent) <button class="go">Open the list</button>`; }
+    else if (status === 'some') html = `${label} appointment reminders aren't finished (${st.sentCount} sent so far). <button class="go">Open the list</button>`;
+    else html = `${label} appointment reminders haven't been sent. <button class="go">Send reminders</button>`;
     let ban = old;
     if (!ban) { ban = document.createElement('div'); ban.id = 'sar-rem-ban'; document.body.appendChild(ban); }
     if (ban.dataset.key === key && ban.dataset.html === html) return;
@@ -7457,8 +7452,7 @@ SAR_TOOLKIT.run('apptrem', function () {
     ban.className = cls;
     ban.innerHTML = `<span>📨 ${html}</span><button class="x" title="Hide for 30 minutes">✕</button>`;
     const go = ban.querySelector('.go');
-    if (go) go.onclick = () => (getRun() && st.status === 'active' && st.owner.pc === PC ? continueRun() : startRun(false));
-    const tk = ban.querySelector('.tk'); if (tk) tk.onclick = () => startRun(true);
+    if (go) go.onclick = () => startRun();
     ban.querySelector('.x').onclick = () => { try { localStorage.setItem(HIDE, JSON.stringify({ key, until: Date.now() + 30 * 60000 })); } catch {} ban.remove(); };
   }
   function flash(t) {
@@ -7513,12 +7507,11 @@ SAR_TOOLKIT.run('apptrem', function () {
     if (document.getElementById('sar-rem-pan')) { document.getElementById('sar-rem-pan').classList.remove('min'); return; }
     const set = settings(), b = batchFor(new Date(), set);
     const st = batchState(await readSheet(true), shopId(), b.forDate, Date.now());
-    if (st.status === 'active' && st.owner.pc === PC && getRun()) return continueRun();
-    if (mineElsewhere(st)) return startRun(true);
-    if (st.status === 'active' && st.owner.pc !== PC) return flash(`${st.owner.advisor || 'Another advisor'} already started these (${clock(st.started)}).`);
-    if (st.status === 'stale' && st.owner.pc !== PC) { if (confirm(`${st.owner.advisor || 'Another advisor'} started these at ${clock(st.started)} and stopped. Take over?`)) startRun(true); return; }
-    if (st.status === 'done') return flash(`✔ Reminders for ${batchLabel(b)} were sent by ${st.done.advisor || '?'} at ${clock(st.done.fts)} (${st.done.sent} of ${st.done.total}).`);
-    if (confirm(`Send ${batchLabel(b).toLowerCase() === 'tomorrow' ? "tomorrow's" : batchLabel(b) + "'s"} appointment reminders now? This tab opens the calendar.`)) startRun(st.status === 'stale');
+    if (getRun() && getRun().forDate === b.forDate) return startRun();      // this tab already has the list
+    const lbl = batchLabel(b).toLowerCase() === 'tomorrow' ? "tomorrow's" : batchLabel(b) + "'s";
+    const note = st.done ? (st.done.total ? ` (all ${st.done.total} are already sent)` : ' (marked "nothing to send")')
+      : st.others.length ? ` (${st.others.join(', ')} ${st.others.length > 1 ? 'are' : 'is'} in it now)` : st.sentCount ? ` (${st.sentCount} sent so far)` : '';
+    if (confirm(`Open ${lbl} appointment reminders${note}? This tab opens the calendar.`)) startRun();
   };
 
   setInterval(() => { wrap.style.display = inShop() ? '' : 'none'; if (!inShop()) { const p = document.getElementById('sar-rem-pan'); if (p) p.remove(); } }, 800);

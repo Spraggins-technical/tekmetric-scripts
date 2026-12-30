@@ -133,8 +133,8 @@ We don't have Tekmetric Marketing, so an advisor texts tomorrow's clients. **Not
 presses Send in Tekmetric's own texting box for every text.
 
 - **Banner**: from 2:00 PM Mon–Fri (Options page: time, days, wording) every Tekmetric tab at the shop shows
-  "Tomorrow's appointment reminders haven't been sent. [Send reminders]". Once somebody starts it says
-  "Christian is sending reminders (started 2:05)", and when finished "Reminders sent by Christian at 2:20 (12 of 12)".
+  "Tomorrow's appointment reminders haven't been sent. [Send reminders]". While somebody has the list open it says
+  "Christian is in the reminders now (3 sent)", and when everybody got one "Tomorrow's reminders are all sent (12)".
   On Friday the list is Monday (we are closed Saturdays; Options can add Saturday).
   The banner is a plain clock check in the page once a minute: no background alarm, and it reads only the Reminders tab.
 - **The list**: "Send reminders" opens the target day on the Appointments calendar in this tab and reads the appointments
@@ -143,10 +143,9 @@ presses Send in Tekmetric's own texting box for every text.
   It texts the number the client was last texted at; with two numbers and no texts yet the advisor picks one.
   The line turns "sent" when the message appears in the thread; **Mark sent** is there if it doesn't.
   "📨 Reminders" in the Tools box opens it any time.
-- **One advisor at a time**: clicking "Send reminders" posts a `claim` row; the Text buttons stay off until the sheet
-  shows it, and the first claim for that shop + date in the sheet wins (same second: whichever Google wrote first).
-  Everybody else sees "Christian already started these" and a read-only list. Each text posts a `sent` row, so it shows
-  as done everywhere and can't be texted again from the tool. No activity for 15 minutes = anybody can **Take over** and
-  finish the rest.
+- **Anyone can work the list** (no lock): each text posts a `sent` row, so every open list shows "sent · Christian 2:14"
+  within 20 seconds, and the top of the list says who else has it open right now. Double check: before typing, **Text**
+  looks at the client's conversation; if the reminder is already there it types nothing and offers **Mark sent** or
+  **Text anyway**.
 - **What goes in the sheet** (Reminders tab, through the same Google Form): appointment ID numbers, shop, date, the
   advisor's first name, the time, and a random id for the computer. No client names or phone numbers.
