@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Inspection Helper (History Checkover + Quick Measurements)
 // @namespace    spraggins-auto-repair
-// @version      2.20
+// @version      2.21
 // @description  On an RO's Inspections tab: "History Checkover" reads Carfax, the shop's Job History and Tekmetric's maintenance schedule and drafts client-friendly findings; "Measurements" turns tire tread, brake pad and spark plug gap readings into a rating + finding.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        none
@@ -31,6 +31,11 @@
   - Tekmetric auto-saves inspection edits, just like typing them yourself. Read the drafts before adding.
 
   The wording rules are in the WRITE-UPS section below. Cutoffs are in SETTINGS.
+
+  v2.21 changes
+  - Photo check: clicking "Mark Complete" on an inspection with a yellow or red line that has no picture is stopped,
+    and a big flashing banner names each line. Add the pictures (the banner goes away by itself), or close the banner
+    with ✕ and click "Mark Complete" again to complete it anyway. Green and N/A lines don't need a picture.
 
   v2.20 changes
   - Code comment only: the example RO title uses a made-up client name.
@@ -1299,8 +1304,81 @@
     };
   }
 
+  // ================= PHOTO CHECK (v2.21) =================
+  // When a tech clicks "Mark Complete" on an inspection, every line rated yellow or red must have a picture.
+  // If one doesn't, the click is stopped and a big flashing banner names each line. Closing the banner (✕) is the
+  // bypass: the next "Mark Complete" on that inspection goes through. Pure DOM check (works walled off from the page).
+  const PHOTO_RATINGS = { 'may-rqr-attn': 'yellow', 'rqr-attn': 'red' };
+  const photoBypass = new WeakSet();          // inspections whose banner the tech closed
+  function rowRating(tr) {                    // view mode shows only the chosen rating; edit mode shows all four
+    const svgs = [...tr.querySelectorAll('svg[data-testid="good"],svg[data-testid="may-rqr-attn"],svg[data-testid="rqr-attn"],svg[data-testid="na"]')];
+    if (svgs.length === 1) return svgs[0].getAttribute('data-testid');
+    return svgs.length ? currentRating(tr) : '';
+  }
+  function rowName(tr) {
+    const td = tr.querySelector('td');
+    return (T(td).split('\n').map((s) => s.trim()).find(Boolean) || 'An inspection line').replace(/\s*Add finding$/, '');
+  }
+  function rowHasPhoto(tr) {
+    return !!tr.querySelector('[data-testid^="thumbnail-task-"], img[data-testid="s3-image"], video');
+  }
+  function missingPhotos(insp) {
+    return [...insp.querySelectorAll('[data-testid^="inspection-task-row-"]')]
+      .map((tr) => ({ tr, rating: rowRating(tr) }))
+      .filter((x) => PHOTO_RATINGS[x.rating] && !rowHasPhoto(x.tr))
+      .map((x) => ({ name: rowName(x.tr), color: PHOTO_RATINGS[x.rating] }));
+  }
+  function showPhotoBanner(insp, list) {
+    let b = document.getElementById('jih-photo');
+    if (!b) {
+      if (!document.getElementById('jih-photo-css')) {
+        const st = document.createElement('style'); st.id = 'jih-photo-css';
+        st.textContent = `
+          #jih-photo { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 2147483000; width: min(760px, 92vw);
+            max-height: 70vh; overflow: auto; background: #d32f2f; color: #fff; border: 6px solid #ffeb3b; border-radius: 14px;
+            box-shadow: 0 10px 40px rgba(0,0,0,.5); padding: 18px 54px 18px 22px; font: 700 20px/1.35 system-ui, sans-serif;
+            animation: jih-flash 0.8s steps(1) infinite; }
+          @keyframes jih-flash { 50% { background: #ffeb3b; color: #b71c1c; border-color: #d32f2f; } }
+          #jih-photo h2 { margin: 0 0 10px; font-size: 28px; }
+          #jih-photo ul { margin: 0 0 10px; padding-left: 24px; } #jih-photo li { margin: 4px 0; }
+          #jih-photo .x { position: absolute; top: 8px; right: 10px; background: rgba(0,0,0,.35); color: #fff; border: 0;
+            border-radius: 50%; width: 38px; height: 38px; font-size: 22px; cursor: pointer; }
+          #jih-photo .note { font-size: 15px; font-weight: 500; }`;
+        document.head.appendChild(st);
+      }
+      b = document.createElement('div'); b.id = 'jih-photo'; b.setAttribute('role', 'alert');
+      document.body.appendChild(b);
+    }
+    b._insp = insp;
+    b.innerHTML = `<button class="x" title="Close (then Mark Complete will go through)">✕</button>
+      <h2>📷 Pictures missing!</h2>
+      <ul>${list.map((x) => `<li>${esc(x.name)} (${x.color}) is missing a picture.</li>`).join('')}</ul>
+      <div>Go back and add a picture before completing this inspection.</div>
+      <div class="note">Every yellow or red line needs a picture. Closing this box (✕) lets you complete it anyway.</div>`;
+    b.querySelector('.x').onclick = () => { photoBypass.add(insp); b.remove(); clearInterval(b._t); };
+    clearInterval(b._t);
+    b._t = setInterval(() => {               // photos added (or lines re-rated) → banner goes away by itself
+      if (!document.body.contains(b)) return clearInterval(b._t);
+      const left = b._insp && document.body.contains(b._insp) ? missingPhotos(b._insp) : [];
+      if (!left.length) { b.remove(); clearInterval(b._t); return; }
+      if (left.length !== list.length) showPhotoBanner(b._insp, left);
+    }, 1000);
+  }
+  document.addEventListener('click', (e) => {
+    if (!onInspection()) return;
+    const btn = e.target.closest && e.target.closest('button');
+    if (!btn || !/^\s*Mark Complete\s*$/i.test(T(btn))) return;
+    const insp = btn.closest('[data-testid="inspection-table"]');
+    if (!insp) return;
+    if (photoBypass.has(insp)) { photoBypass.delete(insp); return; }   // tech closed the banner: let it through once
+    const list = missingPhotos(insp);
+    if (!list.length) return;                                         // all good: Tekmetric completes as usual
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    showPhotoBanner(insp, list);
+  }, true);
+
   // exposed for testing in the console (read-only helpers)
-  window.__jih = { parseRecalls, recallDraft, isScriptText, vehicleInfo, readCarfax, readJobHistory, readSchedule, buildDrafts, judgeTires, judgePads, judgePlugs, intervalFromSchedule, findRow, driveType, findRollback, trustedRows, drawDrafts, panel };
+  window.__jih = { missingPhotos, showPhotoBanner, parseRecalls, recallDraft, isScriptText, vehicleInfo, readCarfax, readJobHistory, readSchedule, buildDrafts, judgeTires, judgePads, judgePlugs, intervalFromSchedule, findRow, driveType, findRollback, trustedRows, drawDrafts, panel };
 
   // ===== Shared tool dock (v1) — the SAME block is in every Spraggins Tekmetric script; whichever loads first builds it. =====
   // All the floating buttons (History Checkover, Measurements, BG LPP, Tires, Review, Oil Sticker) sit stacked in one box,
