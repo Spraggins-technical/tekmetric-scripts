@@ -16,10 +16,11 @@ const SAR_FEATURES = [
   { id: 'announcer', name: 'New Vehicle Announcer', where: 'admin' },
   { id: 'sheetann', name: 'Sheet Announcer', where: 'tek' },
   { id: 'statusann', name: 'RO Status Announcer (Q/C, Finished checking)', where: 'admin' },
+  { id: 'apptrem', name: 'Appointment Reminders (on with Follow Up)', where: 'admin', with: 'followup' },
   { id: 'payroll', name: 'Payroll Tally', where: 'admin' }
 ];
 const SAR_PRESETS = [
-  { name: 'Advisor', ids: ['followup', 'review', 'tires', 'tire2est', 'bglpp', 'oil', 'nudges', 'techhours'] },
+  { name: 'Advisor', ids: ['followup', 'review', 'tires', 'tire2est', 'bglpp', 'oil', 'nudges', 'techhours', 'apptrem'] },
   { name: 'Tech', ids: ['inspection', 'oil'] },
   { name: 'TV PC', ids: ['tvmode', 'printer'] },
   { name: 'Hunter PC', ids: ['alignment'] },

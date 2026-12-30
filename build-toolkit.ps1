@@ -33,6 +33,7 @@ $features = @(
   @{ id='announcer';  file='tekmetric-new-vehicle-announcer.user.js'; name='New Vehicle Announcer'; where='admin' },
   @{ id='sheetann';   file='tekmetric-sheet-announcer.user.js';       name='Sheet Announcer';       where='tek'   },
   @{ id='statusann';  file='tekmetric-status-announcer.user.js';      name='RO Status Announcer (Q/C, Finished checking)'; where='admin' },
+  @{ id='apptrem';    file='tekmetric-appt-reminders.user.js';        name='Appointment Reminders (on with Follow Up)'; where='admin'; with='followup' },
   @{ id='payroll';    file='tekmetric-payroll-tally.user.js';         name='Payroll Tally';         where='admin' }
 )
 
@@ -127,7 +128,7 @@ const SAR_TOOLKIT = (function () {
 __FEATURES__
   ];
   const PRESETS = [
-    { name: 'Advisor',      ids: ['followup', 'review', 'tires', 'tire2est', 'bglpp', 'oil', 'nudges', 'techhours'] },
+    { name: 'Advisor',      ids: ['followup', 'review', 'tires', 'tire2est', 'bglpp', 'oil', 'nudges', 'techhours', 'apptrem'] },
     { name: 'Tech',         ids: ['inspection', 'oil'] },
     { name: 'TV PC',        ids: ['tvmode', 'printer'] },
     { name: 'Hunter PC',    ids: ['alignment'] },

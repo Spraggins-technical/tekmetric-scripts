@@ -57,9 +57,31 @@
     <div class="row"><button id="bg-check">Check the lines</button><span><span id="bg-imsg" class="msg"></span> <button id="bg-send" class="go" disabled>Send to BG Plans</button></span></div>
     <div id="bg-preview"></div>
   </main>
+  <main class="box wide">
+    <h1>📨 Appointment reminders</h1>
+    <p class="sub">The banner that reminds advisors to text tomorrow's clients, and the reminder text. Saved on this computer only:
+      set the same thing on every advisor computer.</p>
+    <div class="grid">
+      <label>Show the banner from <input type="time" id="rm-time"></label>
+      <span class="hint">every Tekmetric tab at the shop</span>
+    </div>
+    <div class="row" style="justify-content:flex-start;gap:10px" id="rm-days">On:
+      <label><input type="checkbox" value="1"> Mon</label><label><input type="checkbox" value="2"> Tue</label>
+      <label><input type="checkbox" value="3"> Wed</label><label><input type="checkbox" value="4"> Thu</label>
+      <label><input type="checkbox" value="5"> Fri</label><label><input type="checkbox" value="6"> Sat</label></div>
+    <div class="row" style="justify-content:flex-start;gap:10px">On Friday, include:
+      <label><input type="checkbox" id="rm-friSat"> Saturday (if there are appointments)</label>
+      <label><input type="checkbox" id="rm-friMon"> Monday</label></div>
+    <h2>Message</h2>
+    <p class="sub">Filled in for each client: <code>{first}</code> first name, <code>{city}</code> Longview / Tyler, <code>{vehicle}</code> e.g. 2019 Toyota Camry,
+      <code>{day}</code> "tomorrow" or the day's name, <code>{time}</code> e.g. 8:00 AM. It's a text message: keep it short. Say "client", never "customer".</p>
+    <textarea id="rm-message" rows="4"></textarea>
+    <div class="row"><button id="rm-reset">Back to the standard wording</button><span><span id="rm-msg" class="msg"></span> <button id="rm-save" class="go">Save</button></span></div>
+  </main>
   <script src="features.js"></script>
   <script src="bg-rules.js"></script>
   <script src="options.js"></script>
   <script src="options-bg.js"></script>
+  <script src="options-reminders.js"></script>
 </body>
 </html>
