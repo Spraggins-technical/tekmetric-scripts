@@ -44,6 +44,11 @@
       { k: 'brake',   name: 'Brake Service',                sys: 'brake',  miles: both(30000),
         need: both([[['835', '840', '841', '842', '850', '851']]]) },
     ];
+    // Kits we buy as one part number → the BG products inside (counted like separate parts).
+    const BG_KITS = {
+      KF65: ['261', '208'],          // BGKF65-N1TD induction kit = 261 + 44K (208) = Fuel System Service
+      6600: ['106', '310'],          // BG6600 "Transmission kit (cleaner/conditioner)" — check with BG that it's 106 + 310
+    };
     const SYS_NAME = { engine: 'Engine', fuel: 'Fuel system', trans: 'Transmission', cooling: 'Cooling system', ps: 'Power steering', dl: 'Driveline', brake: 'Brake' };
     const GRACE = 500, PLAN2_DELAY = 1000;               // 500-mile grace; Plan 2 starts 1,000 miles after the first BG service
     const PLAN1_MAX = 50000, PLAN2_MAX = 75000, DER_MAX = 125000, MAX_AGE = 20;
@@ -51,17 +56,18 @@
     const DAY = 86400000;
 
     // ---- part numbers ----
-    const KNOWN = [...new Set(BG_INTERVALS.flatMap((s) => Object.values(s.need).flat(3).concat(s.ext ? [...s.ext.gas, ...s.ext.diesel] : [])))]
-      .sort((a, b) => b.length - a.length);
-    // "BG115", "BG 75132", "PE04-N1GA", "pm-44-a" → the BG base number (115, 751, PE04, PM44A). BG adds a size code after
-    // the base (75132 = 751 in the 32 oz size), so a known base plus up to 3 digits counts. Unknown parts come back as typed.
+    const KNOWN = [...new Set(BG_INTERVALS.flatMap((s) => Object.values(s.need).flat(3).concat(s.ext ? [...s.ext.gas, ...s.ext.diesel] : []))
+      .concat(Object.keys(BG_KITS)))].sort((a, b) => b.length - a.length);
+    // "BG115", "BG 75132", "BG31553R", "PE04-N1GA", "BGKF65-N1TD", "pm-44-a" → the BG base number (115, 751, 315, PE04, KF65, PM44A).
+    // BG adds a size code after the base (75132 = 751 in the 32 oz size), so a known base plus up to 3 digits (and a letter)
+    // counts. Unknown parts come back as typed.
     function normPart(raw) {
       let s = String(raw || '').toUpperCase().replace(/[\s.\-_]/g, '');
       s = s.replace(/^BG(?=[A-Z0-9])/, '');
       if (!s) return '';
       for (const b of KNOWN) {
         if (s === b) return b;
-        if (s.startsWith(b) && (/^\d+$/.test(b) ? /^\d{1,3}$/ : /^[A-Z0-9]{1,6}$/).test(s.slice(b.length))) return b;
+        if (s.startsWith(b) && (/^\d+$/.test(b) ? /^\d{1,3}[A-Z]?$/ : /^[A-Z0-9]{1,6}$/).test(s.slice(b.length))) return b;
       }
       return s;
     }
@@ -85,7 +91,11 @@
     function matchServices(parts, opts) {
       opts = opts || {};
       const fuel = opts.diesel ? 'diesel' : 'gas';
-      const have = {}; parseParts(parts).forEach((p) => { have[p.pn] = (have[p.pn] || 0) + Math.max(1, Math.ceil(p.qty || 1)); });
+      const have = {};
+      parseParts(parts).forEach((p) => {
+        const n = Math.max(1, Math.ceil(p.qty || 1));
+        (BG_KITS[p.pn] || [p.pn]).forEach((pn) => { have[pn] = (have[pn] || 0) + n; });
+      });
       const start = { ...have }, done = {}, out = [];
       for (const s of BG_INTERVALS) {
         const combos = s.need[fuel];
@@ -242,5 +252,5 @@
       return parts.length ? 'BG LPP: ' + parts.join('. ') + '.' : '';
     }
 
-    return { BG_INTERVALS, SYS_NAME, DEFAULTS, GRACE, normPart, parseParts, partsText, matchServices, planFor, vehicles, reminders, message, bannerText, fmt };
+    return { BG_INTERVALS, BG_KITS, SYS_NAME, DEFAULTS, GRACE, normPart, parseParts, partsText, matchServices, planFor, vehicles, reminders, message, bannerText, fmt };
   })();

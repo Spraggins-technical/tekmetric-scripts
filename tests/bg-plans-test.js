@@ -54,6 +54,12 @@ eq('CVT 2016', ks('106 303 318', { year: 2016 }), ['cvt:30000']);
 eq('CVT 2012 (not eligible)', ks('106 303 318', { year: 2012 }), []);
 eq('cooling 540+546, brake 840, driveline 75132', ks('540 546 840 BG75132'), ['cooling:30000', 'dl:30000', 'brake:30000']);
 eq('diesel: no gas-only fuel services', ks('261 208', { diesel: true }), []);
+eq('BG31553R → 315', BGP.normPart('BG31553R'), '315');
+eq('BGKF65-N1TD → KF65 kit', BGP.normPart('BGKF65-N1TD'), 'KF65');
+eq('BG7083 Frigi-Fresh (not a plan part)', BGP.normPart('BG7083'), '7083');
+// real approved jobs on RO #42565 (2023 Tahoe): Frigi-Fresh, brake fluid, KF65 + 201, trans kit + fluid, PG01 x2 x2, 792 x2
+eq('RO #42565 parts', ks(['BG7083', 'BG84032', 'BGKF65-N1TD', 'BG201', 'BG31553Rx16', 'BG6600', 'BGPG01-N1Q1x2', 'BGPG01-N1Q1x2', 'BG79232x2'], { year: 2023 }),
+  ['fuel:15000', 'trans:30000', 'dl:30000', 'brake:30000']);
 
 console.log('--- due math (today = 12/30/2026) ---');
 const NOW = new Date(2026, 11, 30);
