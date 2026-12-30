@@ -242,5 +242,6 @@ Tires: U.S. AutoForce (shop.usautoforce.com) and NTW (order.ntw.com). Parts via 
   "Mark called", the banner and a real `bgplan` row not yet tried with the live Form on a real RO (tested 12/30 with the Form stubbed).
 - Appointment reminders: "Text" + the sent detection confirmed 12/30 on a real send to the owner's own record
   (Joshua Spraggins, 2018 F-150, number …5354; his "primary" …3315 is wrong). Started from Week view: fine. The lock was tested
-  12/30 with two tabs posing as two PCs (test rows); the two-Chrome-profile test is still to do. Not on `main` yet.
+  12/30 with two tabs posing as two PCs (test rows); owner skipped the two-Chrome-profile test (12/30: everyone who
+  sends reminders works in the same office). Merged to `main` 12/30 together with the BG plan reminders.
 - Hours tally is saved per shop (`jms-tv-hours-cache3-<shop id>`) since 12/15; Tech Board Hours and TV Mode share it.
