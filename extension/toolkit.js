@@ -6718,7 +6718,7 @@ SAR_TOOLKIT.run('statusann', function () {
 });
 
 // #############################################################################################
-// ##  Appointment Reminders (on with Follow Up)  -  from tekmetric-appt-reminders.user.js v1.0 (copied unchanged)
+// ##  Appointment Reminders (on with Follow Up)  -  from tekmetric-appt-reminders.user.js v1.1 (copied unchanged)
 // #############################################################################################
 SAR_TOOLKIT.run('apptrem', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
@@ -6729,7 +6729,7 @@ SAR_TOOLKIT.run('apptrem', function () {
   - From 2:00 PM on weekdays (Options page: time, days, wording) every Tekmetric tab shows a banner at the top:
       "Tomorrow's appointment reminders haven't been sent. [Send reminders]"
     The "📨 Reminders" button in the "⠿ Tools" box opens the same list any time.
-  - Click "Send reminders". This tab opens tomorrow on the Appointments calendar (Friday: Saturday + Monday, see Options)
+  - Click "Send reminders". This tab opens tomorrow on the Appointments calendar (Friday: Monday, see Options)
     and lists each appointment: time, client first name, vehicle, and to send / sent by … / skipped (why).
   - "Text" opens Tekmetric's texting box for that client with the reminder typed in. Read it, press Tekmetric's Send.
     The line turns "sent" when the message shows up in the thread. If it doesn't, click "Mark sent".
@@ -6758,7 +6758,7 @@ SAR_TOOLKIT.run('apptrem', function () {
   const DEFAULTS = {
     time: '14:00',              // banner shows from this time
     days: [1, 2, 3, 4, 5],      // Mon–Fri (0 = Sunday)
-    friSat: true,               // on Friday include Saturday (only shows if there are Saturday appointments)
+    friSat: false,              // on Friday also include Saturday (off: we're closed Saturdays, owner 12/30)
     friMon: true,               // on Friday include Monday
     message: 'Hi {first}, this is Spraggins Auto Repair in {city}. Reminder: your {vehicle} is scheduled with us {day} at {time}. Reply here if you need to reschedule. See you then!',
   };
@@ -6794,7 +6794,7 @@ SAR_TOOLKIT.run('apptrem', function () {
 
   // ---- which days does today's batch cover? ----
   // forDate (the batch's name in the sheet) = the next day after today, skipping Sunday. Same on every PC.
-  // days = the appointment days on the list: Mon–Thu = tomorrow; Friday = Saturday and/or Monday (Options); Saturday = Monday.
+  // days = the appointment days on the list: Mon–Thu = tomorrow; Friday = Monday (+ Saturday if ticked in Options); Saturday = Monday.
   function batchFor(now, set) {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     let next = addDays(today, 1);
@@ -6943,14 +6943,18 @@ SAR_TOOLKIT.run('apptrem', function () {
       if (isNaN(start) || ymd(start) !== day || !e.customer) return;       // other days / blocked time
       const c = e.customer, v = e.vehicle || {};
       const st = String(e.status || '').toUpperCase();
-      const textable = (c.phone || []).some((p) => p && p.textable && String(p.number || '').replace(/\D/g, '').length >= 10);
+      // which number gets the text: the primary one if texting is on for it, else the first one with texting on
+      const ok = (c.phone || []).filter((p) => p && p.textable && String(p.number || '').replace(/\D/g, '').length >= 10);
+      const pick = ok.find((p) => p.primary) || ok[0];
+      const textable = !!pick;
+      const to4 = pick ? String(pick.number).replace(/\D/g, '').slice(-4) : '';
       let skip = '';
       if (st === 'ARRIVED') skip = 'arrived';
       else if (/CANCEL/.test(st)) skip = 'canceled';
       else if (st === 'NO_SHOW') skip = 'no-show';
       else if (!textable) skip = 'no number with texting on';
       out.push({ id: String(e.id), day, start: start.getTime(), first: nameCase(c.firstName || c.contactFirstName || ''),
-        vehicle: [v.year, v.make, v.model].filter(Boolean).join(' ') || (String(e.title || '').match(/'s\s+(.+)$/) || ['', ''])[1].trim(), skip });
+        vehicle: [v.year, v.make, v.model].filter(Boolean).join(' ') || (String(e.title || '').match(/'s\s+(.+)$/) || ['', ''])[1].trim(), skip, to4, phones: ok.length });
     });
     return out.sort((a, b) => a.start - b.start);
   }
@@ -7082,7 +7086,7 @@ SAR_TOOLKIT.run('apptrem', function () {
         const can = own && !s && !a.skip;
         const watching = panelState.watching && panelState.watching.id === a.id;
         return `<div class="ln${s ? ' done' : ''}${a.skip ? ' skip' : ''}" data-id="${esc(a.id)}">
-          <span class="tm">${clock(a.start)}</span><span class="nm">${esc(a.first || '?')}</span><span class="vh">${esc(a.vehicle)}</span>${stat}
+          <span class="tm">${clock(a.start)}</span><span class="nm">${esc(a.first || '?')}</span><span class="vh">${esc(a.vehicle)}${a.to4 && !a.skip ? `<span class="to" title="${a.phones > 1 ? 'Primary number (this client has ' + a.phones + ' numbers with texting on)' : 'The number with texting on'}">to …${esc(a.to4)}</span>` : ''}</span>${stat}
           <span class="bt">${can ? `<button class="tx">${watching ? 'Text again' : 'Text'}</button>` : ''}${can && (watching || panelState.marked.has(a.id)) ? '<button class="mk">Mark sent</button>' : ''}</span></div>`;
       }).join('');
     }).join('');
@@ -7144,11 +7148,24 @@ SAR_TOOLKIT.run('apptrem', function () {
     const panel = chatPanel(ta);
     await sleep(600);
     if (a.first && !norm(panel.innerText).includes(norm(a.first))) { flash(`⚠ The texting box isn't for ${a.first}. Nothing typed.`); return; }
+    // Tekmetric opens the thread on "All Messages"; switch it to the chosen number (the arrow next to the client's name),
+    // so the text goes there. Picking a number only changes the view.
+    if (a.to4) {
+      const arrow = panel.querySelector('svg[data-testid=KeyboardArrowDownIcon]');
+      if (arrow) { (arrow.closest('button') || arrow.parentElement).click(); await sleep(700); }
+      const menu = [...document.querySelectorAll('.MuiPopover-paper, .MuiMenu-paper')].pop();
+      const item = menu && [...menu.querySelectorAll('[role=menuitem], li')].find((li) => li.textContent.replace(/\D/g, '').endsWith(a.to4));
+      if (!item) { if (menu) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); flash(`⚠ Couldn't pick the number ending ${a.to4} in the texting box. Nothing typed.`); return; }
+      item.click();
+      await sleep(1200);
+      if (!panel.isConnected || !panel.textContent.replace(/\D/g, '').includes(a.to4)) { flash(`⚠ The texting box didn't switch to …${a.to4}. Nothing typed.`); return; }
+    }
+    ta = chatBox() || ta;
     const text = message(a, set, run);
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(ta, text);
     ta.dispatchEvent(new Event('input', { bubbles: true }));
     ta.focus();
-    watchSend(a, panel, ta, text);
+    watchSend(a, chatPanel(ta) || panel, ta, text);
   }
 
   // The line turns "sent" when the message appears in the thread after the advisor presses Send.
@@ -7249,6 +7266,7 @@ SAR_TOOLKIT.run('apptrem', function () {
     #sar-rem-pan .ln .tm { width: 66px; color: #455a64; } #sar-rem-pan .ln .nm { width: 90px; font-weight: 600; } #sar-rem-pan .ln .vh { flex: 1; }
     #sar-rem-pan .ln .ts { color: #ef6c00; font-weight: 600; } #sar-rem-pan .ln .sn { color: #2e7d32; font-weight: 600; } #sar-rem-pan .ln .sk { color: #78909c; font-size: 12px; }
     #sar-rem-pan .ln.done, #sar-rem-pan .ln.skip { opacity: .7; }
+    #sar-rem-pan .ln .to { margin-left: 6px; font-size: 11px; color: #78909c; }
     #sar-rem-pan .ln .bt { display: flex; gap: 4px; }
     #sar-rem-pan .ln button { border: 1px solid #80cbc4; background: #fff; border-radius: 6px; padding: 3px 10px; cursor: pointer; font-size: 12px; font-weight: 600; }
     #sar-rem-pan .ln button.tx { background: #00897b; color: #fff; border-color: #00897b; }

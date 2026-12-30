@@ -5,7 +5,7 @@
   const $ = (id) => document.getElementById(id);
   const KEY = 'gm:reminders-settings';
   const DEFAULTS = {
-    time: '14:00', days: [1, 2, 3, 4, 5], friSat: true, friMon: true,
+    time: '14:00', days: [1, 2, 3, 4, 5], friSat: false, friMon: true,
     message: 'Hi {first}, this is Spraggins Auto Repair in {city}. Reminder: your {vehicle} is scheduled with us {day} at {time}. Reply here if you need to reschedule. See you then!',
   };
   const store = typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local;
@@ -15,7 +15,7 @@
     const o = { ...DEFAULTS, ...(s || {}) };
     $('rm-time').value = /^\d{1,2}:\d\d$/.test(o.time) ? o.time.padStart(5, '0') : DEFAULTS.time;
     dayBoxes().forEach((c) => { c.checked = (Array.isArray(o.days) ? o.days : DEFAULTS.days).map(Number).includes(+c.value); });
-    $('rm-friSat').checked = o.friSat !== false;
+    $('rm-friSat').checked = o.friSat === true;
     $('rm-friMon').checked = o.friMon !== false;
     $('rm-message').value = o.message || DEFAULTS.message;
   }

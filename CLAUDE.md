@@ -197,13 +197,13 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
   read the open RO's own JSON (above). "Mark called" = `bgcall` row; hides the line 14 days (Options).
 - Settings on the extension Options page; in Tampermonkey the defaults apply (no settings page there).
 
-## Appointment reminders (tekmetric-appt-reminders 1.0)
+## Appointment reminders (tekmetric-appt-reminders 1.1)
 - Owner's spec 12/30 (no Tekmetric Marketing). Nothing is ever sent automatically: "Text" only types the reminder into
   Tekmetric's texting box, the advisor presses Send. Never text a real client while testing (only the owner's test client).
 - Banner: plain in-page clock check once a minute (owner's choice 12/30: no `chrome.alarms`, so no new `alarms`
   permission), from Options "time" (default 14:00) on Options "days" (Mon–Fri). It reads only the Reminders tab.
   Batch name `forDate` = the next day after today, skipping Sunday (same on every PC); `days` on the list: Mon–Thu = tomorrow,
-  Friday = Saturday and/or Monday (Options), Saturday = Monday.
+  Friday = Monday (owner 12/30: closed Saturdays; Options can add Saturday), Saturday = Monday.
 - Lock (`batchState`): rows for shop + forDate in sheet order (= the order Google got them, so a same-second tie goes to
   whichever was written first). First claim owns it; a claim from another `pc` only takes over after 15 min with no
   claim/sent from the owner (timed by `time` from the PCs' clocks; the Form timestamp is the sheet's time zone, 2 h behind
