@@ -142,6 +142,12 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 - Technician Concern dialog: rating combobox (`Checked & Okay`, `May Require Attention Soon`, `Requires Immediate Attention`, `Not Applicable`),
   `textarea[name=inspectionTask]`, `textarea[name=finding]`, file input.
 - RO Chat: `[data-testid=ro-sidebar-chat-button]`, textarea placeholder "Type a message..." (set value with the native setter + `input` event). Chat = SMS, so links can't be hidden behind text.
+- **The extension's content scripts and Tampermonkey scripts with grants run walled off from the page's JavaScript
+  (isolated world): they see the DOM but NOT React's `__reactFiber…` keys on elements.** Testing with `javascript_tool`
+  runs in the page and hides this (appointment reminders ≤1.3 read an empty calendar on real PCs, 12/30). To read page
+  data, put a small function into the page with a `<script>` tag (Tekmetric has no CSP) and pass results back as a
+  string in a CustomEvent (see `PAGE_READER` in tekmetric-appt-reminders). Also: the owner's own Chrome runs the
+  installed scripts in test tabs too, and they share the page's localStorage/sessionStorage with injected test copies.
 - Appointments calendar (react-big-calendar): each box is `.rbc-event`; its React props (`__reactFiber…` → `memoizedProps.event`)
   are Tekmetric's appointment record: `id`, `startTime` (UTC ISO), `status` (NONE / ARRIVED / NO_SHOW / CANCELED), `title`
   ("First Last's 2019 Ford Fusion"), `customer` {firstName, phone[] {number, type, primary, textable}} (null = blocked time),
@@ -197,7 +203,7 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
   read the open RO's own JSON (above). "Mark called" = `bgcall` row; hides the line 14 days (Options).
 - Settings on the extension Options page; in Tampermonkey the defaults apply (no settings page there).
 
-## Appointment reminders (tekmetric-appt-reminders 1.2)
+## Appointment reminders (tekmetric-appt-reminders 1.5)
 - Owner's spec 12/30 (no Tekmetric Marketing). Nothing is ever sent automatically: "Text" only types the reminder into
   Tekmetric's texting box, the advisor presses Send. Never text a real client while testing (only the owner's test client).
 - Banner: plain in-page clock check once a minute (owner's choice 12/30: no `chrome.alarms`, so no new `alarms`
@@ -208,7 +214,10 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
   whichever was written first). First claim owns it; a claim from another `pc` only takes over after 15 min with no
   claim/sent from the owner (timed by `time` from the PCs' clocks; the Form timestamp is the sheet's time zone, 2 h behind
   Texas, so it isn't used for timing). Text buttons stay off until this PC's own claim shows in the sheet; the lock is read again
-  before each Text and every 20 s. `done` is posted when nothing is left to send (or "I'm finished").
+  before each Text and every 20 s. `done` is posted when nothing is left to send (or "I'm finished"). An empty list never
+  posts `done` by itself: the advisor clicks "Nothing to send" (`how:'nothing'`). `done` rows with total 0 and no
+  `how:'nothing'` are ignored (1.0–1.3 posted those by mistake on 12/30, incl. a real one for 2026-12-31 at 11:58).
+  The calendar can take >10 s to draw its boxes: readDay waits up to 25 s.
 - The list: `/admin/shop/<id>/appointments?view=day&dayViewResource=DEFAULT&date=YYYY-MM-DD` opens Day view on that date
   (one page load per day; the run is in sessionStorage `sar-rem-run`, this tab only). Skip ARRIVED, CANCELED, NO_SHOW, and clients with
   no `phone[]` entry with `textable: true` (the phone `type` is free text like "Victoria (Daughter)", not mobile/landline).

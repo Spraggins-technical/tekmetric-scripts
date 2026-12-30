@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          Spraggins Toolkit (all Tekmetric add-ons in one)
 // @namespace     spraggins-auto-repair
-// @version       1.30
+// @version       1.31
 // @description   Every Spraggins Tekmetric add-on in one script. Tampermonkey icon -> "Toolkit settings" to tick which ones this computer uses (Advisor, Tech, TV PC, Announcer PC, Payroll presets).
 // @match         https://shop.tekmetric.com/*
 // @match         https://shop.usautoforce.com/*
@@ -6867,7 +6867,7 @@ SAR_TOOLKIT.run('statusann', function () {
 });
 
 // #############################################################################################
-// ##  Appointment Reminders (on with Follow Up)  —  from tekmetric-appt-reminders.user.js v1.4 (copied unchanged)
+// ##  Appointment Reminders (on with Follow Up)  —  from tekmetric-appt-reminders.user.js v1.5 (copied unchanged)
 // #############################################################################################
 SAR_TOOLKIT.run('apptrem', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
@@ -7056,7 +7056,9 @@ SAR_TOOLKIT.run('apptrem', function () {
         const id = String(r.appointmentId);
         if (!sent[id]) sent[id] = r;
         if (owner && r.pc === owner.pc) last = Math.max(last, r.fts);
-      } else if (r.type === 'done' && owner && r.pc === owner.pc) done = r;
+      // "done, 0 of 0" counts only when an advisor clicked "Nothing to send" (how:'nothing'). Versions up to 1.3 couldn't read
+      // the calendar and posted 0-of-0 by themselves (12/30), so those rows are ignored.
+      } else if (r.type === 'done' && owner && r.pc === owner.pc && (+r.total > 0 || r.how === 'nothing')) done = r;
     });
     const status = done ? 'done' : !owner ? 'none' : now - last > EXPIRE_MS ? 'stale' : 'active';
     return { status, owner, last, started, sent, done, sentCount: Object.keys(sent).length, ok: rows.ok !== false };
@@ -7298,7 +7300,9 @@ SAR_TOOLKIT.run('apptrem', function () {
     if (early && !confirm(toSend.length ? `Finish with ${toSend.length - sent} not sent? Nobody will be reminded about those.`
       : 'No appointments to text were found. Mark these reminders as done for everyone?')) return;
     finishing = true; panelState.doneSent = true;
-    await post({ type: 'done', shop: run.shop, forDate: run.forDate, advisor: await whoAmI(), pc: PC, time: Date.now(), sent, total: toSend.length });
+    const rec = { type: 'done', shop: run.shop, forDate: run.forDate, advisor: await whoAmI(), pc: PC, time: Date.now(), sent, total: toSend.length };
+    if (!toSend.length) rec.how = 'nothing';
+    await post(rec);
     finishing = false;
     await drawPanel(true);
     refreshBanner(true);

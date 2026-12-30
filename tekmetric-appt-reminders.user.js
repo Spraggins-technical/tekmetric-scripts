@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tekmetric - Appointment Reminders (advisor texts tomorrow's clients)
 // @namespace    spraggins-auto-repair
-// @version      1.4
+// @version      1.5
 // @description  Every weekday afternoon (2:00 PM by default) a banner reminds the advisors to text tomorrow's clients. "Send reminders" opens tomorrow on the Appointments calendar, lists who to text, and "Text" opens Tekmetric's own texting box with the reminder typed in — the advisor presses Send. A shared lock in the Shop TV Board sheet keeps two advisors from working the list at the same time or texting anyone twice.
 // @match        https://shop.tekmetric.com/admin/shop/*
 // @grant        GM_xmlhttpRequest
@@ -197,7 +197,9 @@
         const id = String(r.appointmentId);
         if (!sent[id]) sent[id] = r;
         if (owner && r.pc === owner.pc) last = Math.max(last, r.fts);
-      } else if (r.type === 'done' && owner && r.pc === owner.pc) done = r;
+      // "done, 0 of 0" counts only when an advisor clicked "Nothing to send" (how:'nothing'). Versions up to 1.3 couldn't read
+      // the calendar and posted 0-of-0 by themselves (12/30), so those rows are ignored.
+      } else if (r.type === 'done' && owner && r.pc === owner.pc && (+r.total > 0 || r.how === 'nothing')) done = r;
     });
     const status = done ? 'done' : !owner ? 'none' : now - last > EXPIRE_MS ? 'stale' : 'active';
     return { status, owner, last, started, sent, done, sentCount: Object.keys(sent).length, ok: rows.ok !== false };
@@ -439,7 +441,9 @@
     if (early && !confirm(toSend.length ? `Finish with ${toSend.length - sent} not sent? Nobody will be reminded about those.`
       : 'No appointments to text were found. Mark these reminders as done for everyone?')) return;
     finishing = true; panelState.doneSent = true;
-    await post({ type: 'done', shop: run.shop, forDate: run.forDate, advisor: await whoAmI(), pc: PC, time: Date.now(), sent, total: toSend.length });
+    const rec = { type: 'done', shop: run.shop, forDate: run.forDate, advisor: await whoAmI(), pc: PC, time: Date.now(), sent, total: toSend.length };
+    if (!toSend.length) rec.how = 'nothing';
+    await post(rec);
     finishing = false;
     await drawPanel(true);
     refreshBanner(true);
