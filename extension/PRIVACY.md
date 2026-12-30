@@ -21,13 +21,16 @@ using the shop's own logins. It has no ads, no tracking and no analytics, and it
 - **The shop's Google Form** (docs.google.com), which writes to the shop's Google Sheet:
   - oil sticker requests: shop, RO number, due date, due mileage
   - follow-up call notes: shop, RO number, called yes/no, the note typed
-  - BG Lifetime Protection Plan records: shop, VIN, RO number, date, odometer, services and next-due miles (no client names)
+  - BG Lifetime Protection Plan records (the "BG Plans" tab): RO numbers, vehicles and mileage only — shop, RO number,
+    Tekmetric client and vehicle id numbers, VIN, year/make/model, engine, gas or diesel, date, odometer, BG part numbers,
+    services and next-due miles, and the employee's name. No client names, phone numbers or emails.
+  - BG plan "called" notes: shop, RO number, which vehicle, the employee's first name and the date
 - **This computer** (https://127.0.0.1 / https://localhost): oil sticker labels to the DYMO Connect label-printer software.
 
 Nothing is sent anywhere else. Alignment printouts go only onto the repair order in Tekmetric.
 
 ## What it stores (on this computer only)
-- Which tools this computer uses (Chrome extension storage).
+- Which tools this computer uses, and the BG plan reminder settings (Chrome extension storage).
 - A tire picked on a tire site and the repair order it's for, until it's added to the estimate or expires.
 - Small working notes in the Tekmetric page's own browser storage: tool-dock position, hours tallies, follow-up list
   settings, BG plan next-due miles, alignment printouts waiting to be attached, shop TV settings.

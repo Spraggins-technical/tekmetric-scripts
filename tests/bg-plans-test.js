@@ -120,7 +120,9 @@ eq('Show called brings it back', BGP.reminders(vs, { shop: 'both', showCalled: t
 eq('Tyler only', BGP.reminders(vs, { shop: '12649' }).map((v) => v.key), ['v7']);
 eq('Longview only', BGP.reminders(vs, { shop: '10130' }).map((v) => v.key), ['v4', 'x:10130:2014 nissan altima']);
 eq('called 14 days ago shows again', BGP.vehicles(rows, { now: +NOW + 13 * 86400000 }).find((v) => v.key === 'v3').hidden, false);
-console.log('\nmessage: ' + BGP.message(list[1]));
+eq('D line: due now first, then lapsed; text says 70,000', [list[0].show.map((s) => s.status), list[0].dueMiles], [['due', 'lapsed'], 70000]);
+console.log('\nmessage: ' + BGP.message(list[0]));
+console.log('message: ' + BGP.message(list[1]));
 console.log('message (RO open): ' + BGP.message(list[1], 'Pat'));
 
 console.log(fails ? `\n${fails} FAILED` : '\nAll passed.');

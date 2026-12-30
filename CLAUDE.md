@@ -27,7 +27,8 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 6. Floating buttons go in the shared **"⠿ Tools" dock** (`#sar-dock`), never their own `position: fixed` spot.
    Every button script carries the same `sarDock(el, order)` block (between `// ===== Shared tool dock` and
    `// ===== end shared tool dock =====`, near the end); whichever script loads first builds the dock. Order top→bottom:
-   1 Inspection Helper (History Checkover + Measurements), 2 BG LPP, 3 Tires, 4 Review, 5 Oil Sticker, 6 Alignment.
+   1 Inspection Helper (History Checkover + Measurements), 2 BG LPP, 3 Tires, 4 Review, 5 BG Plans (in the BG LPP script),
+   6 Oil Sticker, 7 Alignment.
    The dock starts bottom-left, drags by "⠿ Tools" (saved as corner + offset in `sar-dock-pos`, clamped on screen),
    double-click resets it, and – / + minimizes it (`sar-dock-min`). It hides itself when none of its buttons are showing.
    If you change the dock block, change it the same way in every script and raise each `@version`.
@@ -58,6 +59,10 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
    only `storage`. A new site a script talks to (`@connect`) makes the build warn: add it to manifest.json
    `host_permissions` and to `extension/PRIVACY.md` + `privacy.html` only if the owner agrees.
    `extension/make-zip.ps1` makes `spraggins-tools.zip` for the Chrome Web Store (git-ignored).
+   The build also copies the `// ===== BG plan rules` block of tekmetric-bg-lpp.user.js (BG_INTERVALS + due math, no DOM/GM)
+   unchanged into `extension/bg-rules.js`, used by the Options page's "BG plan reminders" box (`options-bg.js`: settings in
+   chrome.storage.local `gm:bgplans-settings` = BG LPP's `GM_getValue('bgplans-settings')`, and "Import BG plans").
+   Test the rules with `tests/bg-plans-test.html` (open in Chrome via a local web server after the build; `node tests/bg-plans-test.js` also works if Node is installed).
 
 ## Scripts
 | File | What it does | Runs on |
@@ -76,7 +81,7 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 | tekmetric-review-request | "⭐ Review" types a thank-you + Google review link into the RO Chat (advisor presses Send) | advisor PCs |
 | tekmetric-tire-lookup | "🛞 Tires" copies the tire size and opens U.S. AutoForce + NTW (GM_openInTab) | advisor PCs |
 | tekmetric-tire-to-estimate | "➕ Add to Tekmetric" on U.S. AutoForce / NTW tires (GM_setValue, nothing ordered) → fills a Tires line in the open job on that RO's Estimate tab; holds the tire ("🛞 Tire waiting" card, dock order 3) until a job editor is open. Fill only, advisor saves | advisor PCs |
-| tekmetric-bg-lpp | "🛡 BG LPP" fills the BG LPP Active Delivery Sheet PDF (pdf-lib) from today's BG jobs, saves it as a Customer Concern with the PDF as media, shows "coming due" next visit | advisor PCs |
+| tekmetric-bg-lpp | "🛡 BG LPP" fills the BG LPP Active Delivery Sheet PDF (pdf-lib) from today's BG jobs, saves it as a Customer Concern with the PDF as media, logs a `bgplan` row to the BG Plans tab. "📋 BG Plans" (dock 5) = reminder list (see "BG plan reminders"); banner on a BG plan vehicle's RO | advisor PCs |
 | tekmetric-alignment | Hunter alignment PDF → new Customer Concern "Alignment results" (description in its Finding) + PDF on the RO that's open on screen | Hunter alignment PC ("📐 Alignment" dock button, order 6) |
 
 ## Alignment results (tekmetric-alignment)
@@ -108,13 +113,17 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 - Sheet "Shop TV Board": `1lrxZhCwyhs8T3H_lBf3tv-sCReHQ46XvkksJ2EDfE0g`. Tabs in order:
   `Untitled` (TV notes — **must stay the first tab**, the TV reads the first sheet; columns Note, Show until, Color, Shop = Longview/Tyler/Both, blank = Both),
   `Sticker Requests` (form responses — also holds the BG LPP records and Follow Up notes: **never delete rows here**),
-  `Announce` (Longview announcements), `Announce Tyler` (Tyler announcements).
+  `Announce` (Longview announcements), `Announce Tyler` (Tyler announcements),
+  `BG Plans` (added 12/30, last tab: a FILTER formula in A2 copies the `lpp`/`bgplan`/`bgcall` rows out of `Sticker Requests`,
+  stripping any old `client` field; C–I are readable columns pulled from the JSON. Nobody types in it. BG LPP reads only this tab).
   Read with `https://docs.google.com/spreadsheets/d/<id>/gviz/tq?tqx=out:csv&sheet=<tab name>`.
 - Google Form (writes to `Sticker Requests`): POST `https://docs.google.com/forms/d/e/1FAIpQLScnR3gxJSsISBJ7ozBFPh3cj0Hgui8XpSGWMU_ClPP_gq7t8g/formResponse`,
   field `entry.1398448748` = a JSON string. Payload types:
   - oil sticker: `{id, ts, shop, ro, date, miles}` — the printer only prints rows with `id` and no `test`.
   - follow-up note: `{type:'followup', shop, ro, called, note, ts}` — **no `id`**.
-  - BG LPP record: `{type:'lpp', shop, vin, ro, date, odo, first, svcs:[{k,plan,next}], ts}` — **no `id`, no client name** (the sheet is readable by anyone with its link; since BG LPP 1.7 names stay on the printed sheet only; rows saved before that still have `client`).
+  - BG LPP record (up to BG LPP 1.7): `{type:'lpp', shop, vin, ro, date, odo, first, svcs:[{k,plan,next}], ts}` — **no `id`, no client name** (the sheet is readable by anyone with its link; since BG LPP 1.7 names stay on the printed sheet only; rows saved before that still have `client`).
+  - BG plan (BG LPP 1.8+, and Options-page imports with `src:'import'`): `{type:'bgplan', shop, ro, roId, cust, veh, vin, ymm, year, eng, fuel:'gas'|'diesel', date:'YYYY-MM-DD', odo, parts:['115','261x2',…], services:'Fuel System Service; …', svcs:[{k,plan,next}], first:{<sys>:{date,miles}}, adv, ts}` — same no-id / no-name rules. `cust`/`veh` = Tekmetric client / vehicle ids.
+  - BG plan called: `{type:'bgcall', shop, key, ro, by, ts}` (`key` = the reminder's vehicle key: `v<vehicle id>`, `vin:<VIN>` or `x:<shop>:<ymm>`).
 - Review links (Google short links): Longview `https://g.page/r/CRC5CY81vgGyEAE/review`, Tyler `https://g.page/r/CToGf0mceUNvEAE/review`.
 
 ## Tekmetric page notes (DOM)
@@ -130,6 +139,12 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 - Declined Jobs report: `/admin/shop/<id>/reports/customer/declined-jobs?start=<ISO with offset>&end=<ISO>&page=N`.
   First cell of each row is a `<th>` with the RO link. Slow: ~15 s per 100 rows; use the pager's last button to go next.
 - Shop switcher: SAR1/SAR2 links `/admin/shop/<id>/repair-orders`.
+- Read-only JSON APIs (page cookies, plain `fetch`): `/api/profile` (logged-in user: firstName, fullName);
+  `/api/shop/<shop>/repair-order/<roId>` (repairOrderNumber, milesIn, postedDate, completedDate, serviceWriterAccountFullName,
+  customer.id, vehicle {id, customerId, year, make, model, engine, vin}); `/api/shop/<shop>/repair-order/<roId>/estimate`
+  (jobs[] {name, authorized true/false/null, parts[] {partNumber, name, brand, quantity}}). BG parts are typed like `BG115`,
+  `BG75132` (751 + size), `BG31553R`, `BGPG01-N1Q1`, kits `BGKF65-N1TD`, `BG6600`. `/api/search/shop/<shop>?q=<RO#>` →
+  `entities.repairOrders.items[]` with `id` and `roNumber.value` (an object, not a number). Client page: `/admin/shop/<shop>/customers/<id>`.
 
 ## Inspection & maintenance rules (inspection helper + any write-ups)
 - Recommendations are based on mileage/age/service history only — the script can't see the vehicle. Keep a tech's own visual finding; add history below it.
@@ -146,8 +161,28 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 - BG Lifetime Protection Plan: plan set by mileage at the FIRST BG service per system — Plan 1 ≤50,000, Plan 2 ≤75,000; over 75,000 not eligible,
   except a gas engine starting with a BG Dynamic Engine Restoration (Plan 2, 75,001–125,000, engine & fuel only). Vehicle ≤20 years old.
   Next due: fuel services every 15,000 mi; other maintenance services every 30,000 mi; engine at the oil interval (5,000 gas / 7,500 diesel). 500-mile grace.
+  (That's what the printed delivery sheet says. The BG plan reminders use BG's own certificate intervals in `BG_INTERVALS` instead, see below.)
   Don't tick the plan box if the vehicle isn't eligible. Shop KF65 induction kit = BG 261 + 44K (208) = "Fuel System Service".
 - Oil sticker: 6 months and +5,000 mi (diesel +7,500), DYMO "LUBE STICKER" label (Small30334).
+
+## BG plan reminders (tekmetric-bg-lpp 1.8+)
+- Owner's spec 12/30. Nothing is ever sent to a client automatically: advisors copy the text and send it themselves.
+- `BG_INTERVALS` (from BG LPP certificate R37, Jan 1 2027) + `BG_KITS` live in the `// ===== BG plan rules` block. Mileage only,
+  no time limit, each system (engine, fuel, trans, cooling, ps, dl, brake) has its own clock. Services are worked out from the
+  BG part numbers on the RO's approved jobs, pooled with quantities, biggest service first, one service per system per RO,
+  a part used once isn't reused (KF65 + 115/109/208 → Fuel System Service + Engine Performance).
+  Where the owner's 12/30 list and the certificate differ, the certificate wins: Engine Plus is 10,000 for diesel too.
+- Due = odometer at the last BG service for that system + its interval (Engine Performance 12,500 with BG oil 737/729 gas,
+  716/737 diesel; DER is a one-time entry service, next engine service 10,000 later). Last chance = due + 500.
+  Est. miles = last reading + miles/day from the two most recent BG Plans readings (different days), else Options
+  "Default miles per month" (1,000). An open RO's real odometer beats the estimate. Status: coming due (within 1,500),
+  due now (past due, inside grace), lapsed (past grace; the list shows only the last 3,000 miles of lapsed).
+- Plan per system from the first BG service in it (BG Plans rows + the `first` the button saves from Job History):
+  ≤50,000 Plan 1, ≤75,000 Plan 2, gas with DER ≤125,000 Plan 2 (engine/fuel), over 20 years old not eligible, CVT needs MY2014+.
+  Plan 2 shows "coverage starts at <first + 1,000>" until then.
+- The list reads ONLY the BG Plans tab (no Tekmetric reports in the background). The RO banner and "Open"/first-name fill
+  read the open RO's own JSON (above). "Mark called" = `bgcall` row; hides the line 14 days (Options).
+- Settings on the extension Options page; in Tampermonkey the defaults apply (no settings page there).
 
 ## Vendors
 Tires: U.S. AutoForce (shop.usautoforce.com) and NTW (order.ntw.com). Parts via PartsTech. Brakes DFC. Batteries O'Reilly Super Start only.
@@ -167,5 +202,9 @@ Tires: U.S. AutoForce (shop.usautoforce.com) and NTW (order.ntw.com). Parts via 
   for the `GM_` functions. Never click Save/Send/Authorize on an RO. Cancel any dialog you open.
 - Inspection helper used to be edited in a separate chat. From now on all edits happen here. Always pull before editing.
 - BG LPP records and Follow Up notes live in the `Sticker Requests` tab with the oil sticker requests. The tab never shrinks,
-  and the sticker printer downloads all of it every 8 s. Plan: move BG LPP records to their own tab (keep reading the old rows).
+  and the sticker printer downloads all of it every 8 s. BG LPP now reads the `BG Plans` formula tab instead (12/30);
+  Follow Up and the printer still read `Sticker Requests`.
+- BG plan reminders, to confirm: BG6600 "Transmission kit (cleaner/conditioner)" is counted as 106 + 310 (ask BG/owner);
+  the delivery sheet's engine next-due (5,000 gas) differs from the certificate's 10,000 used by the reminders (owner's call);
+  "Mark called", the banner and a real `bgplan` row not yet tried with the live Form on a real RO (tested 12/30 with the Form stubbed).
 - Hours tally is saved per shop (`jms-tv-hours-cache3-<shop id>`) since 12/15; Tech Board Hours and TV Mode share it.

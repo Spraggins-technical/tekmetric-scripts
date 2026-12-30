@@ -1622,10 +1622,11 @@ SAR_TOOLKIT.run('bglpp', function () {
     function reminders(vs, opts) {
       const o = { ...DEFAULTS, ...(opts || {}) };
       return vs.map((v) => {
-        const show = v.systems.filter((s) => s.status === 'due' || s.status === 'soon' || (s.status === 'lapsed' && v.est - s.lastChance <= o.lapsedShow));
+        const show = v.systems.filter((s) => s.status === 'due' || s.status === 'soon' || (s.status === 'lapsed' && v.est - s.lastChance <= o.lapsedShow))
+          .sort((a, b) => (RANK[a.status] - RANK[b.status]) || (a.dueAt - b.dueAt));
         if (!show.length) return null;
         const rank = Math.min(...show.map((s) => RANK[s.status]));
-        return { ...v, show, rank, dueMiles: Math.min(...show.map((s) => s.dueAt)), urgency: Math.min(...show.filter((s) => RANK[s.status] === rank).map((s) => s.left)) };
+        return { ...v, show, rank, dueMiles: Math.min(...show.filter((s) => RANK[s.status] === rank).map((s) => s.dueAt)), urgency: Math.min(...show.filter((s) => RANK[s.status] === rank).map((s) => s.left)) };
       }).filter(Boolean)
         .filter((v) => !o.shop || o.shop === 'both' || String(v.shop) === String(o.shop))
         .filter((v) => o.showCalled || !v.hidden)
@@ -2026,7 +2027,20 @@ SAR_TOOLKIT.run('bglpp', function () {
     box.innerHTML = `<span>🛡 ${esc(text)}</span><button class="x" title="Hide for this RO">✕</button>`;
     box.querySelector('.x').onclick = () => { sessionStorage.setItem('bgp-hide-' + ro, '1'); box.remove(); };
     document.body.appendChild(box);
+    placeBanner();
   }
+  // sits in the empty strip under the RO tabs (Summary, Inspections, Estimate…), so it covers no buttons
+  function placeBanner() {
+    const box = document.getElementById('bgp-banner');
+    const tl = document.querySelector('main [role=tablist]');
+    if (!box || !tl) return;
+    const r = tl.getBoundingClientRect();
+    if (!r.width) return;
+    Object.assign(box.style, { top: Math.round(r.bottom + 3) + 'px', left: Math.round(r.left) + 'px', transform: 'none',
+      maxWidth: Math.max(320, Math.round(innerWidth - r.left - 400)) + 'px' });
+  }
+  setInterval(placeBanner, 800);
+  addEventListener('resize', placeBanner);
 
   // ---- "📋 BG Plans" list: who's coming due (reads only the BG Plans tab) ----
   const SHOP_NAME = { 10130: 'Longview', 12649: 'Tyler' };

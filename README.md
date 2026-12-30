@@ -64,7 +64,7 @@ Don't run it on a computer together with Tampermonkey's Toolkit, or every featur
 | **Ask for a Review** — "⭐ Review" button on the RO types a thank-you + Google review link into the Chat (advisor presses Send) (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-review-request.user.js) |
 | **Tire Lookup** — "🛞 Tires" button on the RO: copies the tire size and opens U.S. AutoForce / NTW (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-tire-lookup.user.js) |
 | **Tire to Estimate** — "➕ Add to Tekmetric" on each tire at U.S. AutoForce / NTW: back on the RO it fills a Tires line in the open job (brand, model, part #, size, load/speed, UTQG, warranty, qty, cost); the advisor clicks SAVE. Start from the 🛞 Tires button (needs Tire Lookup) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-tire-to-estimate.user.js) |
-| **BG LPP Sheet** — "🛡 BG LPP" button fills in the BG LPP Active Delivery Sheet (gas/diesel) from today's BG jobs, ready to print, and shows what's coming due next visit (Longview + Tyler) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-bg-lpp.user.js) |
+| **BG LPP Sheet + BG plan reminders** — "🛡 BG LPP" button fills in the BG LPP Active Delivery Sheet (gas/diesel) from today's BG jobs, ready to print, and logs the plan to the "BG Plans" tab. "📋 BG Plans" lists the plan vehicles coming due so advisors can call or text the client, and a BG plan vehicle's RO shows what's due at the top (Longview + Tyler; see below) | Advisor computers | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-bg-lpp.user.js) |
 | **Alignment Results** — "📐 Alignment" button: on the open RO, pick the Hunter alignment printout (PDF) and it is added to that RO as a Customer Concern "Alignment results" with a plain-English description in the Finding and the PDF (see below) | The Hunter alignment computer | [Install](https://raw.githubusercontent.com/Spraggins-technical/tekmetric-scripts/main/tekmetric-alignment.user.js) |
 
 Notes
@@ -73,6 +73,31 @@ Notes
 - Don't put the New Vehicle Announcer on the TV computer — TV Mode already announces.
 - Sticker Printer: keep a Tekmetric page open on the DYMO computer (TV mode is fine). Test it from the Tampermonkey icon → "Print a test sticker".
   If the DYMO can't be found, nothing prints and a red bar on that computer says why (DYMO Connect not running, or no LabelWriter plugged in). Since 1.1 it never falls back to the normal printer.
+
+## BG plan reminders (part of BG LPP)
+
+Keeps track of every BG Lifetime Protection Plan vehicle and shows which BG services are coming due, so an advisor can call or
+text the client before a system loses coverage. **Nothing is ever sent by itself**: the advisor copies the text and sends it.
+
+- **Recording**: every time "🖨 Make the sheet" runs, one row goes to the **BG Plans** tab of the Shop TV Board sheet (through
+  the same Google Form as Follow Up and the oil stickers): shop, RO #, Tekmetric client/vehicle id, VIN, year/make/model,
+  engine, gas/diesel, date, odometer, the BG part numbers on the approved jobs, the services they make, and the advisor.
+  No client names, phone numbers or emails (the sheet is shared by link).
+- **📋 BG Plans** (Tools box, after Review): one line per vehicle with every system that's due now, coming due or recently
+  lapsed, the estimated miles and the last BG RO #. Longview / Tyler / Both. Buttons: **Open** (last RO), **Copy text**
+  (the client's first name is filled in when that vehicle's RO is open, otherwise `{first}` is left to type over),
+  **Mark called** (both shops see "called 12/28 by Christian"; the line hides for 14 days).
+- **Banner on the RO**: "BG LPP: Transmission due at 92,000 (car at 91,400). Engine due at 94,200." Display only.
+- **Due math**: due = odometer at the last BG service for that system + its interval; last chance = due + 500 (BG grace).
+  Estimated miles = last BG visit's odometer + the car's own average from its last two BG visits (or the Options setting
+  "Default miles per month", 1,000). On an open RO the real odometer is used. Coming due = within 1,500 miles.
+- **Intervals** come from the BG certificate R37 (Jan 1 2027) and live in one table, `BG_INTERVALS`, in
+  `tekmetric-bg-lpp.user.js`, with `BG_KITS` for kits we buy as one part (KF65 = 261 + 208). When BG changes the certificate,
+  change that table, then open `tests/bg-plans-test.html` in Chrome (after `build-extension.ps1`) to check the math.
+- **Settings and the one-time import** of plans sold before this feature: the extension's Options page, "BG plan reminders".
+  Paste one line per RO: `RO#, date, miles, BG part numbers, vehicle` (VIN last if you have it).
+- The **BG Plans** tab is a formula: it copies the BG rows out of "Sticker Requests". Don't type in it, and don't delete rows
+  in "Sticker Requests".
 
 ## Alignment results: Hunter machine → Tekmetric
 

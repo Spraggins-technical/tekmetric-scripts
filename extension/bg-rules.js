@@ -221,10 +221,11 @@
     function reminders(vs, opts) {
       const o = { ...DEFAULTS, ...(opts || {}) };
       return vs.map((v) => {
-        const show = v.systems.filter((s) => s.status === 'due' || s.status === 'soon' || (s.status === 'lapsed' && v.est - s.lastChance <= o.lapsedShow));
+        const show = v.systems.filter((s) => s.status === 'due' || s.status === 'soon' || (s.status === 'lapsed' && v.est - s.lastChance <= o.lapsedShow))
+          .sort((a, b) => (RANK[a.status] - RANK[b.status]) || (a.dueAt - b.dueAt));
         if (!show.length) return null;
         const rank = Math.min(...show.map((s) => RANK[s.status]));
-        return { ...v, show, rank, dueMiles: Math.min(...show.map((s) => s.dueAt)), urgency: Math.min(...show.filter((s) => RANK[s.status] === rank).map((s) => s.left)) };
+        return { ...v, show, rank, dueMiles: Math.min(...show.filter((s) => RANK[s.status] === rank).map((s) => s.dueAt)), urgency: Math.min(...show.filter((s) => RANK[s.status] === rank).map((s) => s.left)) };
       }).filter(Boolean)
         .filter((v) => !o.shop || o.shop === 'both' || String(v.shop) === String(o.shop))
         .filter((v) => o.showCalled || !v.hidden)
