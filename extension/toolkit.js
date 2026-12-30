@@ -6718,7 +6718,7 @@ SAR_TOOLKIT.run('statusann', function () {
 });
 
 // #############################################################################################
-// ##  Appointment Reminders (on with Follow Up)  -  from tekmetric-appt-reminders.user.js v1.1 (copied unchanged)
+// ##  Appointment Reminders (on with Follow Up)  -  from tekmetric-appt-reminders.user.js v1.2 (copied unchanged)
 // #############################################################################################
 SAR_TOOLKIT.run('apptrem', function () {
 // UPDATES: this script updates itself from GitHub (Spraggins-technical/tekmetric-scripts).
@@ -6737,6 +6737,8 @@ SAR_TOOLKIT.run('apptrem', function () {
   - Only one advisor can work the list. The first one to click "Send reminders" gets it, everybody else sees
     "Christian already started these". If that advisor stops for 15 minutes, anyone can "Take over" and finish the rest.
   - Skipped: arrived, canceled and no-show appointments, and clients with no phone number that has texting on.
+  - Which number: the one the client was last texted at (from the thread), else the only number with texting on.
+    Two or more numbers and no texts yet: the line shows a "Text …1234" button for each, the advisor picks.
   - The Shop TV Board sheet ("Reminders" tab) only gets appointment ID numbers, the shop, the date, the advisor's first
     name and the time. Client names and phone numbers never leave Tekmetric.
 */
@@ -6943,18 +6945,18 @@ SAR_TOOLKIT.run('apptrem', function () {
       if (isNaN(start) || ymd(start) !== day || !e.customer) return;       // other days / blocked time
       const c = e.customer, v = e.vehicle || {};
       const st = String(e.status || '').toUpperCase();
-      // which number gets the text: the primary one if texting is on for it, else the first one with texting on
+      // the numbers with texting on (last 4 digits). Which one gets the text is decided when the box opens (openText):
+      // the number we last texted, else the only one, else the advisor picks. "Primary" isn't trusted (owner 12/30).
       const ok = (c.phone || []).filter((p) => p && p.textable && String(p.number || '').replace(/\D/g, '').length >= 10);
-      const pick = ok.find((p) => p.primary) || ok[0];
-      const textable = !!pick;
-      const to4 = pick ? String(pick.number).replace(/\D/g, '').slice(-4) : '';
+      const nums = [...new Set(ok.map((p) => String(p.number).replace(/\D/g, '').slice(-4)))];
+      const textable = nums.length > 0;
       let skip = '';
       if (st === 'ARRIVED') skip = 'arrived';
       else if (/CANCEL/.test(st)) skip = 'canceled';
       else if (st === 'NO_SHOW') skip = 'no-show';
       else if (!textable) skip = 'no number with texting on';
       out.push({ id: String(e.id), day, start: start.getTime(), first: nameCase(c.firstName || c.contactFirstName || ''),
-        vehicle: [v.year, v.make, v.model].filter(Boolean).join(' ') || (String(e.title || '').match(/'s\s+(.+)$/) || ['', ''])[1].trim(), skip, to4, phones: ok.length });
+        vehicle: [v.year, v.make, v.model].filter(Boolean).join(' ') || (String(e.title || '').match(/'s\s+(.+)$/) || ['', ''])[1].trim(), skip, nums });
     });
     return out.sort((a, b) => a.start - b.start);
   }
@@ -7005,7 +7007,7 @@ SAR_TOOLKIT.run('apptrem', function () {
     }
     if (run.pending && run.pending.text) {
       const a = allAppts(run).find((x) => x.id === run.pending.text);
-      if (a && onAppts() && pageDate() === a.day) { run.pending = null; setRun(run); drawPanel(); openText(a); return; }
+      if (a && onAppts() && pageDate() === a.day) { const to = run.pending.to; run.pending = null; setRun(run); drawPanel(); openText(a, to); return; }
       if (a && (!onAppts() || pageDate() !== a.day)) { location.assign(dayUrl(run.shop, a.day)); return; }
       run.pending = null; setRun(run);
     }
@@ -7053,7 +7055,7 @@ SAR_TOOLKIT.run('apptrem', function () {
     drawing = true;
     try {
       const p = panelEl();
-      if (!panelState || panelState.forDate !== run.forDate) panelState = { forDate: run.forDate, st: null, confirmed: false, watching: null, marked: new Set() };
+      if (!panelState || panelState.forDate !== run.forDate) panelState = { forDate: run.forDate, st: null, confirmed: false, watching: null, marked: new Set(), choose: new Set() };
       if (!panelState.confirmed) {
         p.querySelector('.bd').innerHTML = '<div class="msg">Checking with the Shop TV Board sheet that nobody else started these… (Text buttons are off until then)</div>';
         const st = await confirmClaim(run);
@@ -7086,8 +7088,8 @@ SAR_TOOLKIT.run('apptrem', function () {
         const can = own && !s && !a.skip;
         const watching = panelState.watching && panelState.watching.id === a.id;
         return `<div class="ln${s ? ' done' : ''}${a.skip ? ' skip' : ''}" data-id="${esc(a.id)}">
-          <span class="tm">${clock(a.start)}</span><span class="nm">${esc(a.first || '?')}</span><span class="vh">${esc(a.vehicle)}${a.to4 && !a.skip ? `<span class="to" title="${a.phones > 1 ? 'Primary number (this client has ' + a.phones + ' numbers with texting on)' : 'The number with texting on'}">to …${esc(a.to4)}</span>` : ''}</span>${stat}
-          <span class="bt">${can ? `<button class="tx">${watching ? 'Text again' : 'Text'}</button>` : ''}${can && (watching || panelState.marked.has(a.id)) ? '<button class="mk">Mark sent</button>' : ''}</span></div>`;
+          <span class="tm">${clock(a.start)}</span><span class="nm">${esc(a.first || '?')}</span><span class="vh">${esc(a.vehicle)}${a.skip ? '' : `<span class="to">${a.used ? 'to …' + esc(a.used) : (a.nums || []).length > 1 ? (a.nums.length) + ' numbers' : (a.nums || []).length ? 'to …' + esc(a.nums[0]) : ''}</span>`}</span>${stat}
+          <span class="bt">${can && panelState.choose.has(a.id) ? a.nums.map((n) => `<button class="tx" data-to="${esc(n)}">Text …${esc(n)}</button>`).join('') : can ? `<button class="tx">${watching ? 'Text again' : 'Text'}</button>` : ''}${can && (watching || panelState.marked.has(a.id)) ? '<button class="mk">Mark sent</button>' : ''}</span></div>`;
       }).join('');
     }).join('');
     const left = toSend.filter((a) => !st.sent[a.id]).length;
@@ -7095,8 +7097,8 @@ SAR_TOOLKIT.run('apptrem', function () {
       (own ? `<div class="ft">${left ? `<button class="fin">I'm finished (${left} not sent)</button>` : ''}<span class="note">Nothing is sent by this list: press Send in Tekmetric's texting box. Message wording: extension Options.</span></div>` : '');
     p.querySelectorAll('.ln').forEach((ln) => {
       const a = list.find((x) => x.id === ln.dataset.id);
-      const tx = ln.querySelector('.tx'), mk = ln.querySelector('.mk');
-      if (tx) tx.onclick = () => textClicked(a);
+      const mk = ln.querySelector('.mk');
+      ln.querySelectorAll('.tx').forEach((tx) => { tx.onclick = () => textClicked(a, tx.dataset.to || a.used || ''); });
       if (mk) mk.onclick = () => markSent(a, 'button');
     });
     const tk = p.querySelector('.tk'); if (tk) tk.onclick = () => { panelState = null; startRun(true); };
@@ -7119,18 +7121,25 @@ SAR_TOOLKIT.run('apptrem', function () {
   }
 
   // ================= TEXT: open Tekmetric's texting box with the reminder typed in =================
-  async function textClicked(a) {
+  async function textClicked(a, to) {
     const run = getRun(); if (!run) return;
     // check the lock again right before anything is typed
     panelState.st = batchState(await readSheet(true), run.shop, run.forDate, Date.now());
     if (!iOwn(panelState.st) || panelState.st.sent[a.id]) { render(); flash(panelState.st.sent[a.id] ? 'Already sent.' : 'This list isn\'t yours any more — read only.'); return; }
-    if (!onAppts() || pageDate() !== a.day) { run.pending = { text: a.id }; setRun(run); location.assign(dayUrl(run.shop, a.day)); return; }
-    openText(a);
+    if (!onAppts() || pageDate() !== a.day) { run.pending = { text: a.id, to }; setRun(run); location.assign(dayUrl(run.shop, a.day)); return; }
+    openText(a, to);
+  }
+  // remember which number this appointment's text went to (shown on the line, used by "Text again")
+  function setUsed(a, to) {
+    a.used = to;
+    const run = getRun(); if (!run) return;
+    (run.appts[a.day] || []).forEach((x) => { if (x.id === a.id) x.used = to; });
+    setRun(run);
   }
   const chatBox = () => [...document.querySelectorAll('textarea')].find((t) => /type a message/i.test(t.placeholder || ''));
   const chatPanel = (ta) => ta && (ta.closest('.fixed') || ta.parentElement);
   const bubbles = (panel) => [...panel.querySelectorAll('.whitespace-pre-wrap.break-words')].map((b) => norm(b.textContent));
-  async function openText(a) {
+  async function openText(a, to) {
     const run = getRun(), set = settings();
     if (!run) return;
     const card = [...document.querySelectorAll('.rbc-event')].find((el) => { const e = recordOf(el); return e && String(e.id) === a.id; });
@@ -7148,9 +7157,23 @@ SAR_TOOLKIT.run('apptrem', function () {
     const panel = chatPanel(ta);
     await sleep(600);
     if (a.first && !norm(panel.innerText).includes(norm(a.first))) { flash(`⚠ The texting box isn't for ${a.first}. Nothing typed.`); return; }
-    // Tekmetric opens the thread on "All Messages"; switch it to the chosen number (the arrow next to the client's name),
+    // Which number: the one the advisor picked, else the one we last texted (the newest "To: (903) 555-1234" in the
+    // "All Messages" thread), else the only number with texting on. Two or more and no history: the advisor picks.
+    const nums = a.nums || [];
+    if (!to) {
+      const last = [...panel.textContent.matchAll(/To:\s*\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*(\d{4})/g)].map((m) => m[1]).pop() || '';
+      if (last && nums.includes(last)) to = last;
+      else if (nums.length === 1) to = nums[0];
+    }
+    if (!to) {
+      if (panelState) { panelState.choose.add(a.id); render(); }
+      flash(`${a.first || 'This client'} has ${nums.length} numbers with texting on and no texts yet. Pick the number on the list. Nothing typed.`);
+      return;
+    }
+    // Tekmetric opens the thread on "All Messages"; switch it to that number (the arrow next to the client's name),
     // so the text goes there. Picking a number only changes the view.
-    if (a.to4) {
+    a.to4 = to;
+    {
       const arrow = panel.querySelector('svg[data-testid=KeyboardArrowDownIcon]');
       if (arrow) { (arrow.closest('button') || arrow.parentElement).click(); await sleep(700); }
       const menu = [...document.querySelectorAll('.MuiPopover-paper, .MuiMenu-paper')].pop();
@@ -7161,6 +7184,8 @@ SAR_TOOLKIT.run('apptrem', function () {
       if (!panel.isConnected || !panel.textContent.replace(/\D/g, '').includes(a.to4)) { flash(`⚠ The texting box didn't switch to …${a.to4}. Nothing typed.`); return; }
     }
     ta = chatBox() || ta;
+    setUsed(a, to);
+    if (panelState) panelState.choose.delete(a.id);
     const text = message(a, set, run);
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(ta, text);
     ta.dispatchEvent(new Event('input', { bubbles: true }));

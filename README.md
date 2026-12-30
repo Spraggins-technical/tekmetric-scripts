@@ -140,6 +140,7 @@ presses Send in Tekmetric's own texting box for every text.
 - **The list**: "Send reminders" opens the target day on the Appointments calendar in this tab and reads the appointments
   on it: time, client first name, vehicle, and to send / sent by … / skipped (arrived, canceled, no-show, no phone with
   texting on). **Text** opens that client's texting box (the calendar pop-up's Message button) with the reminder typed in.
+  It texts the number the client was last texted at; with two numbers and no texts yet the advisor picks one.
   The line turns "sent" when the message appears in the thread; **Mark sent** is there if it doesn't.
   "📨 Reminders" in the Tools box opens it any time.
 - **One advisor at a time**: clicking "Send reminders" posts a `claim` row; the Text buttons stay off until the sheet

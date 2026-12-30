@@ -197,7 +197,7 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
   read the open RO's own JSON (above). "Mark called" = `bgcall` row; hides the line 14 days (Options).
 - Settings on the extension Options page; in Tampermonkey the defaults apply (no settings page there).
 
-## Appointment reminders (tekmetric-appt-reminders 1.1)
+## Appointment reminders (tekmetric-appt-reminders 1.2)
 - Owner's spec 12/30 (no Tekmetric Marketing). Nothing is ever sent automatically: "Text" only types the reminder into
   Tekmetric's texting box, the advisor presses Send. Never text a real client while testing (only the owner's test client).
 - Banner: plain in-page clock check once a minute (owner's choice 12/30: no `chrome.alarms`, so no new `alarms`
@@ -212,6 +212,9 @@ only prints Longview's stickers (Tyler uses its own oil sticker system, not ours
 - The list: `/admin/shop/<id>/appointments?view=day&dayViewResource=DEFAULT&date=YYYY-MM-DD` opens Day view on that date
   (one page load per day; the run is in sessionStorage `sar-rem-run`, this tab only). Skip ARRIVED, CANCELED, NO_SHOW, and clients with
   no `phone[]` entry with `textable: true` (the phone `type` is free text like "Victoria (Daughter)", not mobile/landline).
+  Number (owner 12/30: "primary" is often wrong, e.g. his own record): the newest "To: (xxx) xxx-1234" in the All Messages thread
+  if it is a textable number, else the only textable one, else a "Text …1234" button per number. The texting panel's arrow by the name
+  opens a menu (`li[role=menuitem]` per number + "All Messages"); the script picks the number there before typing.
 - Test mode: localStorage `sar-rem-test` = '1' (rows get `test:true`, only test rows are read), `sar-rem-testrun` = a label
   added to forDate for a fresh round, sessionStorage `sar-rem-pc` = pretend to be another PC. Remove them after testing.
 
